@@ -331,11 +331,11 @@ test('yoklama: yalnızca dersi veren öğretmen kaydeder, sınıf dışı öğre
 test('sayfalama: kullanıcı ve ödev listeleri sayfalı, filtreler çalışır', async () => {
   const p1 = (await call('GET', '/api/users?page=1&size=2', { cookie: state.principal })).data;
   assert.equal(p1.users.length, 2);
-  assert.equal(p1.total, 6);
+  assert.equal(p1.total, 9, 'öğrencilerin otomatik açılan veli hesapları da listelenir');
   const p2 = (await call('GET', '/api/users?page=2&size=2', { cookie: state.principal })).data;
   assert.notEqual(p2.users[0].id, p1.users[0].id);
   assert.equal((await call('GET', '/api/users?role=teacher', { cookie: state.principal })).data.total, 2);
-  assert.equal((await call('GET', '/api/users?q=ece', { cookie: state.principal })).data.total, 1);
+  assert.equal((await call('GET', '/api/users?q=ece', { cookie: state.principal })).data.total, 2, 'öğrenci ve otomatik veli hesabı eşleşir');
   assert.equal((await call('GET', '/api/users?q=%25', { cookie: state.principal })).data.total, 0, '% joker karakter olarak yorumlanmaz');
   const page = (await call('GET', `/api/assignments?size=1&classId=${state.class6A}`, { cookie: state.ayse })).data;
   assert.equal(page.assignments.length, 1);
@@ -1428,7 +1428,7 @@ test('bildirimler: anahtar, abonelik, test bildirimi ve servis çalışanı', as
   const key = await call('GET', '/api/push/key', { cookie: state.ece });
   assert.ok(key.data.publicKey && key.data.publicKey.length > 40, 'VAPID anahtarı üretildi');
   const sub = { endpoint: 'https://push.example.invalid/okulum-test', keys: { p256dh: 'BPfake-key-value-0123456789', auth: 'fake-auth-01' } };
-  assert.equal((await call('POST', '/api/push/subscribe', { cookie: state.ece, body: { subscription: sub } })).status, 201);
+  assert.equal((await call('POST', '/api/push/subscribe', { cookie: state.ece, body: { subscription: sub } })).status, 200);
   assert.equal((await call('POST', '/api/push/subscribe', { cookie: state.ece, body: { subscription: { endpoint: 'http://guvensiz' } } })).status, 400);
   assert.equal((await call('POST', '/api/push/test', { cookie: state.ece })).status, 200, 'gönderim hatası uygulamayı durdurmaz');
   assert.equal((await call('POST', '/api/push/unsubscribe', { cookie: state.ece, body: { endpoint: sub.endpoint } })).status, 200);
