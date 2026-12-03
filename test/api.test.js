@@ -886,7 +886,7 @@ test('asistan: günlük soru hakkı sınırlanır, yapay zekâ hatası sade mesa
   assert.equal((await call('GET', '/api/ai/status', { cookie: state.deryaCookie })).data.remaining, 0);
   await call('POST', '/api/ai/consent', { cookie: state.ayse, body: { version: (await call('GET', '/api/ai/status', { cookie: state.ayse })).data.notice.version } });
   const failed = await call('POST', '/api/ai/chat', { cookie: state.ayse, body: { message: 'HATA_TEST bir soru' } });
-  assert.equal(failed.status, 502);
+  assert.equal(failed.status, 503);
   assert.ok(!failed.data.error.includes('500'), 'teknik ayrıntı kullanıcıya gösterilmez');
 });
 
@@ -1221,13 +1221,15 @@ test('asistan akışı: hata olayı sade mesaj verir, yarım sohbet oluşmaz', a
   });
   const events = parseSse(await res.text());
   const error = events.find(e => e.event === 'error');
-  assert.equal(error.data.status, 502);
+  assert.equal(error.data.status, 503);
   assert.ok(!error.data.message.includes('500'), 'teknik ayrıntı gösterilmez');
   const after = (await call('GET', '/api/ai/conversations', { cookie: state.ayse })).data.conversations.length;
   assert.equal(after, before, 'hata durumunda sohbet kaydı oluşmadı');
 });
 
 test('asistan akışı: model ve erişim hataları için yönlendirici mesaj verir', async () => {
+  const status = (await call('GET', '/api/ai/status', { cookie: state.principal })).data;
+  await call('POST', '/api/ai/consent', { cookie: state.principal, body: { version: status.notice.version } });
   const cases = [
     ['HATA_TEST_MODEL_NOT_FOUND', /modeli bulunamadı/],
     ['HATA_TEST_API_ACCESS', /erişim ayarlarında sorun/],
@@ -1235,7 +1237,7 @@ test('asistan akışı: model ve erişim hataları için yönlendirici mesaj ver
   for (const [message, expected] of cases) {
     const res = await fetch(`${BASE}/api/ai/chat/stream`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: BASE, Cookie: state.ayse },
+      headers: { 'Content-Type': 'application/json', Origin: BASE, Cookie: state.principal },
       body: JSON.stringify({ message }),
     });
     const error = parseSse(await res.text()).find(event => event.event === 'error');
