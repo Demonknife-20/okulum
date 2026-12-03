@@ -2706,6 +2706,28 @@ input:valid:not(:placeholder-shown){border-color:var(--ok);box-shadow:0 0 0 4px 
 /* ---------- AI destekli ders çalışma alanı ---------- */
 .study-panel .pad{padding:clamp(16px,3vw,28px)}
 .study-panel .form-actions{margin-top:0}
+.study-topics,.study-formats{min-width:0;margin:0;padding:0;border:0}
+.study-topics legend,.study-formats legend{margin-bottom:10px;font:700 14px/1.35 var(--f-body);color:var(--ink)}
+.study-topics legend small,.study-topic small,.study-format small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.study-topic-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:9px}
+.study-topic{
+  min-width:0;min-height:74px;padding:12px 14px;display:grid;align-content:center;gap:4px;text-align:left;
+  border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2);color:var(--ink);
+  font:600 14px/1.35 var(--f-body);
+  transition:background-color .18s,border-color .18s,color .18s,transform .18s,box-shadow .18s;
+}
+.study-topic:hover{border-color:color-mix(in srgb,var(--brand) 55%,var(--line));transform:translateY(-1px);box-shadow:var(--sh-1)}
+.study-topic[aria-pressed=true]{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 18%,transparent)}
+.study-topic:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.study-format-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.study-format{
+  min-width:0;min-height:66px;padding:10px 12px;display:grid;align-content:center;gap:3px;text-align:left;
+  border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);
+  font:600 13px/1.35 var(--f-body);transition:border-color .18s,background-color .18s,box-shadow .18s;
+}
+.study-format:hover{border-color:var(--brand)}
+.study-format[aria-pressed=true]{border-color:var(--brand);background:var(--brand-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 18%,transparent)}
+.study-format:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .study-result{min-height:110px}
 .study-result-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
 .study-result-head h2{font-size:19px}
@@ -2722,7 +2744,12 @@ input:valid:not(:placeholder-shown){border-color:var(--ok);box-shadow:0 0 0 4px 
 .study-answer.is-map .md ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:9px;margin:0;padding:0;list-style:none}
 .study-answer.is-map .md li{padding:11px 13px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
 .study-answer.is-map .md>p{color:var(--muted)}
-@media(max-width:560px){.study-result-head{align-items:flex-start}}
+@media(max-width:560px){
+  .study-result-head{align-items:flex-start}
+  .study-topic{min-height:68px}
+  .study-format-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){.study-topic,.study-format{transition:none}.study-topic:hover{transform:none}}
 
 /* ---------- Kimya 3D ---------- */
 .chem3d-layout{display:flex;gap:16px;align-items:stretch;flex-wrap:wrap;padding:16px}

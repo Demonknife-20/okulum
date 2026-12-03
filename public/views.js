@@ -1886,12 +1886,40 @@ FORMS['ai-chat'] = async form => {
   if (remain) remain.textContent = `Bugün kalan soru: ${status.remaining} / ${status.limit}`;
 };
 
-const STUDY_SUBJECTS = [
-  ['zihin-fizik', 'Fizik'],
-  ['zihin-kimya', 'Kimya'],
-  ['zihin-edebiyat', 'Edebiyat'],
-  ['zihin-tarih', 'Tarih'],
-];
+const STUDY_TOPICS = {
+  Fizik: [
+    ['Hareket ve kuvvet', 'Sürat, ivme ve Newton yasalarını ilişkilendir.'],
+    ['İş, güç ve enerji', 'Enerji türlerini ve dönüşümlerini keşfet.'],
+    ['Basınç ve kaldırma kuvveti', 'Katı, sıvı ve gaz basıncını karşılaştır.'],
+    ['Elektrik devreleri', 'Akım, gerilim ve direnç arasındaki bağı kur.'],
+    ['Dalgalar ve ses', 'Dalga özelliklerini ve sesin yayılmasını incele.'],
+    ['Işık ve optik', 'Yansıma, kırılma ve mercekleri özetle.'],
+  ],
+  Kimya: [
+    ['Atom ve periyodik sistem', 'Atom yapısından elementlerin sınıflandırılmasına ilerle.'],
+    ['Kimyasal bağlar', 'İyonik ve kovalent bağların nasıl oluştuğunu gör.'],
+    ['Maddenin hâlleri', 'Tanecik modeliyle hâl değişimlerini açıkla.'],
+    ['Asitler ve bazlar', 'Özellikleri, pH değerini ve günlük örnekleri karşılaştır.'],
+    ['Kimyasal tepkimeler', 'Tepkime türlerini ve denkleştirmeyi özetle.'],
+    ['Karışımlar', 'Homojen ve heterojen karışımları ayırma yöntemleriyle eşleştir.'],
+  ],
+  Edebiyat: [
+    ['Şiir bilgisi', 'Ölçü, uyak, nazım birimi ve şiir türlerini keşfet.'],
+    ['Söz sanatları', 'Benzetme, kişileştirme ve diğer sanatları örnekle öğren.'],
+    ['Hikâye ve roman', 'Olay, kişi, zaman, mekân ve anlatıcıyı incele.'],
+    ['Edebî akımlar', 'Akımların dönemlerini ve belirgin özelliklerini karşılaştır.'],
+    ['Anlatım biçimleri', 'Öyküleme, betimleme ve düşünceyi geliştirme yollarını ayır.'],
+    ['Cümlede anlam', 'Anlam ilişkilerini ve cümle yorumlamayı çalış.'],
+  ],
+  Tarih: [
+    ['Tarih ve zaman', 'Kronoloji, kaynaklar ve tarihî bilginin oluşumunu öğren.'],
+    ['İlk Çağ uygarlıkları', 'Uygarlıkları bulundukları bölge ve katkılarıyla tanı.'],
+    ['İlk Türk devletleri', 'Yönetim, toplum ve kültür özelliklerini bir araya getir.'],
+    ['Osmanlı’nın kuruluşu', 'Kuruluş sürecini ve büyümeyi etkileyen koşulları incele.'],
+    ['Kurtuluş Savaşı', 'Hazırlık döneminden askerî başarılara uzanan süreci izle.'],
+    ['Cumhuriyet ve inkılaplar', 'Yenilikleri amaçları ve etkileriyle ilişkilendir.'],
+  ],
+};
 
 async function pageZihinHaritasi(subject) {
   const status = await api('/ai/status');
@@ -1909,26 +1937,28 @@ async function pageZihinHaritasi(subject) {
     </div>
     <section class="panel study-panel">
       <div class="pad">
-        <form class="stack" data-form="study-ai">
-          <div class="grid-2">
-            <label class="field"><span>Ders</span>
-              <select name="subject" data-change="study-subject" aria-label="Ders seç">${STUDY_SUBJECTS.map(([page, name]) =>
-                `<option value="${page}" ${name === subject ? 'selected' : ''}>${name}</option>`).join('')}</select>
-            </label>
-            <label class="field"><span>Nasıl çalışalım?</span>
-              <select name="format">
-                <option value="map">Zihin haritası</option>
-                <option value="quiz">Çoktan seçmeli test</option>
-                <option value="open">Açık uçlu sorular</option>
-                <option value="all">Hepsini hazırla</option>
-              </select>
-            </label>
-          </div>
-          <label class="field"><span>Konu</span>
-            <input name="topic" maxlength="160" placeholder="Örn. Newton'un hareket yasaları" required>
+        <form class="stack" data-form="study-ai" data-subject="${esc(subject)}">
+          <fieldset class="study-topics">
+            <legend>Bir konu seç <small>· hazır başlıklardan birine dokun</small></legend>
+            <div class="study-topic-list" role="group" aria-label="${esc(subject)} konu başlıkları">
+              ${STUDY_TOPICS[subject].map(([topic, detail]) => `<button class="study-topic" type="button" data-action="study-topic" data-topic="${esc(topic)}" aria-pressed="false"><strong>${esc(topic)}</strong><small>${esc(detail)}</small></button>`).join('')}
+            </div>
+          </fieldset>
+          <label class="field"><span>Konu başlığı</span>
+            <input name="topic" data-input="study-topic" maxlength="160" placeholder="Yukarıdan seç veya kendi konunu yaz" required>
           </label>
+          <fieldset class="study-formats">
+            <legend>Nasıl çalışalım?</legend>
+            <input type="hidden" name="format" value="map">
+            <div class="study-format-list" role="group" aria-label="Çalışma içeriği türü">
+              <button class="study-format" type="button" data-action="study-format" data-format="map" aria-pressed="true"><strong>Zihin haritası</strong><small>Konuyu dallara ayır</small></button>
+              <button class="study-format" type="button" data-action="study-format" data-format="quiz" aria-pressed="false"><strong>Test</strong><small>5 çoktan seçmeli soru</small></button>
+              <button class="study-format" type="button" data-action="study-format" data-format="open" aria-pressed="false"><strong>Açık uçlu</strong><small>Yorumlama soruları</small></button>
+              <button class="study-format" type="button" data-action="study-format" data-format="all" aria-pressed="false"><strong>Hepsi</strong><small>Harita ve sorular</small></button>
+            </div>
+          </fieldset>
           <label class="field"><span>En çok zorlandığım nokta <small>(isteğe bağlı)</small></span>
-            <textarea name="weakness" maxlength="500" placeholder="Örn. etki-tepki kuvvetlerini ayırt etmekte zorlanıyorum"></textarea>
+            <textarea name="weakness" maxlength="500" placeholder="Örn. kuvvetleri ayırt etmekte zorlanıyorum"></textarea>
           </label>
           <p class="form-error" data-error role="alert"></p>
           <div class="form-actions"><button class="btn primary" type="submit">${icon('spark')}<span>Çalışma içeriği oluştur</span></button></div>
@@ -1940,15 +1970,35 @@ async function pageZihinHaritasi(subject) {
     </section>` };
 }
 
-CHANGES['study-subject'] = el => { location.hash = `#/${el.value}`; };
+ACTIONS['study-topic'] = el => {
+  const form = el.closest('form[data-form="study-ai"]');
+  const input = form?.querySelector('[name=topic]');
+  if (!input) return;
+  input.value = el.dataset.topic;
+  form.querySelectorAll('.study-topic').forEach(button => button.setAttribute('aria-pressed', String(button === el)));
+  input.focus();
+};
+
+INPUTS['study-topic'] = el => {
+  el.form?.querySelectorAll('.study-topic').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.topic === el.value.trim()));
+  });
+};
+
+ACTIONS['study-format'] = el => {
+  const form = el.closest('form[data-form="study-ai"]');
+  const input = form?.querySelector('[name=format]');
+  if (!input) return;
+  input.value = el.dataset.format;
+  form.querySelectorAll('.study-format').forEach(button => button.setAttribute('aria-pressed', String(button === el)));
+};
 
 FORMS['study-ai'] = async form => {
-  const subject = val(form, 'subject');
-  const subjectName = STUDY_SUBJECTS.find(([page]) => page === subject)?.[1];
+  const subjectName = form.dataset.subject;
   const topic = val(form, 'topic').trim();
   const weakness = val(form, 'weakness').trim();
   const format = val(form, 'format');
-  if (!subjectName) throw new Error('Geçerli bir ders seçin.');
+  if (!Object.prototype.hasOwnProperty.call(STUDY_TOPICS, subjectName)) throw new Error('Geçerli bir ders sayfası açın.');
   if (!topic) throw new Error('Çalışmak istediğin konuyu yaz.');
 
   const formatPrompts = {
