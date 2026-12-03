@@ -30,6 +30,8 @@ const geminiMock = http.createServer((req, res) => {
     if (req.headers['x-goog-api-key'] !== 'test-key') { res.writeHead(401); return res.end('{}'); }
     const data = JSON.parse(body || '{}');
     const last = data.contents?.at(-1)?.parts?.[0]?.text || '';
+    if (last.includes('HATA_TEST_MODEL_NOT_FOUND')) { res.writeHead(404); return res.end('{}'); }
+    if (last.includes('HATA_TEST_API_ACCESS')) { res.writeHead(403); return res.end('{}'); }
     if (last.includes('HATA_TEST')) { res.writeHead(500); return res.end('{}'); }
     if (req.url.includes(':streamGenerateContent')) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -1223,6 +1225,24 @@ test('asistan akışı: hata olayı sade mesaj verir, yarım sohbet oluşmaz', a
   assert.ok(!error.data.message.includes('500'), 'teknik ayrıntı gösterilmez');
   const after = (await call('GET', '/api/ai/conversations', { cookie: state.ayse })).data.conversations.length;
   assert.equal(after, before, 'hata durumunda sohbet kaydı oluşmadı');
+});
+
+test('asistan akışı: model ve erişim hataları için yönlendirici mesaj verir', async () => {
+  const cases = [
+    ['HATA_TEST_MODEL_NOT_FOUND', /modeli bulunamadı/],
+    ['HATA_TEST_API_ACCESS', /erişim ayarlarında sorun/],
+  ];
+  for (const [message, expected] of cases) {
+    const res = await fetch(`${BASE}/api/ai/chat/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: BASE, Cookie: state.ayse },
+      body: JSON.stringify({ message }),
+    });
+    const error = parseSse(await res.text()).find(event => event.event === 'error');
+    assert.equal(error.data.status, 503);
+    assert.match(error.data.message, expected);
+    assert.ok(!error.data.message.includes('HATA_TEST'), 'istek içeriği hata mesajına eklenmez');
+  }
 });
 
 test('asistan akışı: kural dışı istem akışta da reddedilir', async () => {
