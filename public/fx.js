@@ -1,7 +1,6 @@
 // Animasyon (efekt) tercihi: uygulamanın kendi ayarı, yoksa işletim sistemi "hareket azalt" tercihine uyar.
 const KEY = 'okulum-fx';
 const FONT_KEY = 'okulum-fontsize';
-const THEME_KEY = 'okulum-theme';
 
 export function fxEnabled() {
   let stored = null;
@@ -37,7 +36,6 @@ export function applyFontSize(size) {
 
 // Tema tercihi
 const THEME_PREFERRED = 'okulum-theme-pref';
-const THEME_AUTO = 'auto';
 
 export function setThemePref(pref) {
   try { localStorage.setItem(THEME_PREFERRED, pref); } catch { /* depolama kapalı */ }

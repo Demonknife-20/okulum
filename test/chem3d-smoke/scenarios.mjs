@@ -18,7 +18,6 @@ const press = (x = 400, y = 250) => {
 };
 // Raycast sonucunu ayarla: [{object, uv}]
 const hitWith = (obj, uv) => { T.HIT.list = obj ? [{ object: obj, uv }] : []; };
-const findRoot = kind => T.SCENE_OBJECTS.find(o => o.userData?.kind === kind && o.parent === null || o.userData?.kind === kind);
 const tubeRoot = () => T.SCENE_OBJECTS.find(o => o.userData?.kind === 'tube');
 const bottle = key => T.SCENE_OBJECTS.find(o => o.userData?.kind === 'bottle' && o.userData.key === key);
 const burnerRoot = () => T.SCENE_OBJECTS.find(o => o.userData?.kind === 'burner');

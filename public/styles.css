@@ -2703,6 +2703,27 @@ input:valid:not(:placeholder-shown){border-color:var(--ok);box-shadow:0 0 0 4px 
 .nav-folder.open .nav-sub-inner{opacity:1;transform:none}
 .nav-sub-item{font-size:13.5px;padding:7px 10px}
 
+/* ---------- AI destekli ders çalışma alanı ---------- */
+.study-panel .pad{padding:clamp(16px,3vw,28px)}
+.study-panel .form-actions{margin-top:0}
+.study-result{min-height:110px}
+.study-result-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.study-result-head h2{font-size:19px}
+.study-answer .md{line-height:1.65}
+.study-answer .md h3{margin:0 0 16px}
+.study-answer.is-map .md>h3{
+  width:fit-content;max-width:100%;margin:0 auto 22px;padding:13px 22px;border-radius:var(--r-pill);
+  color:var(--brand);background:var(--brand-soft);text-align:center;box-shadow:0 0 0 1px color-mix(in srgb,var(--brand) 20%,transparent);
+}
+.study-answer.is-map .md>h4{
+  margin:20px 0 8px;padding:10px 14px;border-left:3px solid var(--brand);
+  border-radius:0 var(--r-sm) var(--r-sm) 0;background:var(--surface-2);font-size:16px;
+}
+.study-answer.is-map .md ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:9px;margin:0;padding:0;list-style:none}
+.study-answer.is-map .md li{padding:11px 13px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
+.study-answer.is-map .md>p{color:var(--muted)}
+@media(max-width:560px){.study-result-head{align-items:flex-start}}
+
 /* ---------- Kimya 3D ---------- */
 .chem3d-layout{display:flex;gap:16px;align-items:stretch;flex-wrap:wrap;padding:16px}
 .chem3d-layout .lab-sidebar{width:290px;max-width:100%}
@@ -3113,4 +3134,43 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .public-nav > a:not(.btn) { transition: none; }
+}
+
+/* ---------- Genel arayüz cilası ---------- */
+.page-head h1{
+  background:none;
+  -webkit-text-fill-color:var(--ink);
+  color:var(--ink);
+}
+.page-head .subtitle{max-width:68ch;line-height:1.6}
+.panel,.card,.stat{
+  border-color:color-mix(in srgb,var(--line) 88%,var(--brand) 12%);
+  box-shadow:var(--sh-1);
+}
+.panel:hover,.card:hover{border-color:color-mix(in srgb,var(--line) 65%,var(--brand) 35%)}
+.btn{
+  min-height:40px;
+  border-radius:var(--r-md);
+  font-weight:650;
+  transition:transform .18s var(--ease),background-color .18s,border-color .18s,box-shadow .18s;
+}
+.btn.primary{box-shadow:0 4px 12px -8px color-mix(in srgb,var(--brand) 70%,transparent)}
+.btn:not(:disabled):hover{transform:translateY(-1px)}
+.btn:not(:disabled):active{transform:translateY(0) scale(.985)}
+.field>span,.field-label{line-height:1.35}
+input,select,textarea{min-width:0}
+.nav-folder.open>.nav-folder-btn{color:var(--brand);background:var(--brand-soft)}
+.nav-sub-item{min-height:40px}
+.nav-sub-item.active{color:var(--brand);background:color-mix(in srgb,var(--brand-soft) 72%,transparent)}
+.table-wrap,.matrix-wrap,.table-scroll{scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.table-wrap:focus-within,.matrix-wrap:focus-within,.table-scroll:focus-within{outline:2px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px}
+@media(max-width:760px){
+  .page-head h1{font-size:clamp(24px,6vw,32px)}
+  .page-head .subtitle{font-size:15px}
+  .btn:not(.sm){min-height:44px}
+  .panel,.card,.stat{border-radius:var(--r-lg)}
+}
+@media(prefers-reduced-motion:reduce){
+  .btn{transition:none}
+  .btn:not(:disabled):hover,.btn:not(:disabled):active{transform:none}
 }

@@ -1,6 +1,6 @@
 // Tarayıcısız Kimya 3D duman testi: kaynak dosyaları geçici bir klasöre kopyalar, THREE'yi taklit eder,
 // sahne senaryolarını çalıştırır. Gerçek GPU/tarayıcı davranışını kapsamaz; çalışma zamanı hatalarını yakalar.
-import { cpSync, copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
