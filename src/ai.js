@@ -41,6 +41,22 @@ class AiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
+function providerError(status) {
+  if (status === 401 || status === 403) {
+    return new AiError(503, 'Asistan servisinin erişim ayarlarında sorun var. Lütfen okul yöneticisine bildirin.');
+  }
+  if (status === 404) {
+    return new AiError(503, 'Asistan modeli bulunamadı. Lütfen okul yöneticisine bildirin.');
+  }
+  if (status === 400) {
+    return new AiError(502, 'Asistan bu isteği işleyemedi. Konuyu farklı biçimde yazıp tekrar deneyin.');
+  }
+  if (status >= 500) {
+    return new AiError(503, 'Asistan servisi geçici olarak kullanılamıyor. Lütfen biraz sonra tekrar deneyin.');
+  }
+  return new AiError(502, 'Asistan şu an yanıt veremiyor. Lütfen daha sonra tekrar deneyin.');
+}
+
 const SITE_GUIDE = `Okulum bir okul yönetim sistemidir. Sayfalar: Genel bakış (özet ve devamsızlık uyarıları), Sınıflarım (öğretmen için sınıflar ve devam oranları), Ödevler (ödev oluşturma, teslim, not), Yoklama, Panolar (sınıf ve okul notları, resimler), Mesajlar (birebir ve sınıf grubu sohbetleri), Kişiler, Okul (müdür: sınıf ve ders tanımı), Denetim (müdür: işlem kayıtları), Kullanım (kılavuz). Sol alttaki Hesabım bölümünde ad değiştirilir, şifre değiştirilir ve tüm cihazlardan çıkış yapılır.`;
 
 function systemPrompt(role) {
@@ -92,9 +108,9 @@ async function askGemini({ role, history, message, maxTokens = MAX_OUTPUT_TOKENS
   }
   if (res.status === 429) throw new AiError(429, 'Asistan şu an çok yoğun. Lütfen biraz sonra deneyin.');
   if (!res.ok) {
-    // Yalnızca durum kodu kaydedilir; kullanıcı içeriği ve anahtar asla günlüğe yazılmaz.
-    console.error('Gemini yanıt hatası:', res.status);
-    throw new AiError(502, 'Asistan şu an yanıt veremiyor. Lütfen daha sonra tekrar deneyin.');
+    // Sağlayıcı yanıtı veya kullanıcı içeriği günlüğe yazılmaz.
+    console.error('Gemini yanıt hatası:', res.status, MODEL);
+    throw providerError(res.status);
   }
   const data = await res.json().catch(() => ({}));
   const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
@@ -128,8 +144,8 @@ async function streamGemini({ role, history, message, onDelta, signal }) {
   }
   if (res.status === 429) throw new AiError(429, 'Asistan şu an çok yoğun. Lütfen biraz sonra deneyin.');
   if (!res.ok || !res.body) {
-    console.error('Gemini akış hatası:', res.status);
-    throw new AiError(502, 'Asistan şu an yanıt veremiyor. Lütfen daha sonra tekrar deneyin.');
+    console.error('Gemini akış hatası:', res.status, MODEL);
+    throw providerError(res.status);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();

@@ -4,7 +4,7 @@ import { mixtureProps, applicableReactions, elementInfo, SUBSTANCES } from '../p
 
 test('karışım özellikleri: su + toz', () => {
   const p = mixtureProps(['su', 'toz']);
-  assert.equal(p.volumeMl, 50 + 10 / 1.59 ? Number((50 + 10 / 1.59).toFixed(1)) : 0);
+  assert.equal(p.volumeMl, Number((50 + 10 / 1.59).toFixed(1)));
   assert.ok(p.densityGmL > 1 && p.densityGmL < 1.5);
 });
 

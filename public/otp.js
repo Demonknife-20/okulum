@@ -1,6 +1,6 @@
 // 6 haneli doğrulama kodu bileşeni (Gmail tarzı) — şifre sıfırlama akışının
 // "kod gir" adımını modal içinde kullanır. Backend: /api/password/forgot + /api/password/reset.
-import { $, api, icon, esc } from './core.js';
+import { api, esc } from './core.js';
 
 // Modal gövdesine yerleştirilecek kutucukların HTML'i.
 export function otpFieldsHtml() {

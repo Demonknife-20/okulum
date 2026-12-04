@@ -4,7 +4,7 @@ import { FORMS } from './views.js';
 import { helpHtml } from './help.js';
 import { playUnlockTransition } from './interactions.js';
 
-const setupRequired = async () => (await api('/setup').catch(() => ({ setupRequired: false }))).setupRequired;
+const setupRequired = async () => (await api('/setup')).setupRequired;
 
 const announcementsSection = list => !list.length ? '' : `
   <section class="announce">
@@ -162,12 +162,12 @@ export async function renderPublic(page) {
   if (page === 'yardim') return { html: helpHtml() };
   if (page === 'okullar') return schoolShowcaseView();
   if (location.pathname === '/') {
-    const { schools } = await api('/schools').catch(() => ({ schools: [] }));
+    const { schools } = await api('/schools');
     if (schools.length > 1) return homeView([], schools);
-    const { announcements } = await api('/public/announcements').catch(() => ({ announcements: [] }));
+    const { announcements } = await api('/public/announcements');
     return homeView(announcements, schools);
   }
-  const { announcements } = await api('/public/announcements').catch(() => ({ announcements: [] }));
+  const { announcements } = await api('/public/announcements');
   return homeView(announcements);
 }
 
@@ -196,7 +196,6 @@ document.addEventListener('input', event => {
   if (!event.target.matches('#schoolSearch')) return;
   const query = document.querySelector('#schoolSearch')?.value.trim().toLocaleLowerCase('tr-TR') || '';
   const cards = [...document.querySelectorAll('.school-card')];
-  let visible = 0;
   for (const card of cards) {
     const text = card.textContent.toLocaleLowerCase('tr-TR');
     const matchesQuery = text.includes(query);

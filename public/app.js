@@ -18,11 +18,17 @@ const LAB_CHILDREN = [
   ['biyoloji', 'Biyoloji Laboratuvarı', 'chart'],
   ['bilgisayar', 'Bilgisayar Laboratuvarı', 'chart'],
 ];
+const STUDY_CHILDREN = [
+  ['zihin-fizik', 'Fizik', 'file'],
+  ['zihin-kimya', 'Kimya', 'file'],
+  ['zihin-edebiyat', 'Edebiyat', 'file'],
+  ['zihin-tarih', 'Tarih', 'file'],
+];
 const NAV = {
   principal: [['overview', 'Genel bakış', 'home'], ['analiz', 'Analiz', 'chart'], ['people', 'Kişiler', 'users'], ['school', 'Okul', 'school'], ['qbank', 'Soru Bankası', 'quiz'], ['panolar', 'Panolar', 'board'], ['asistan', 'Asistan', 'spark'], ['messages', 'Mesajlar', 'chat'], ['audit', 'Denetim', 'file'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
-  teacher: [['overview', 'Genel bakış', 'home'], ['classes', 'Sınıflarım', 'grid'], ['assignments', 'Ödevler', 'file'], ['sinavlar', 'Sınavlar', 'quiz'], ['qbank', 'Soru Bankası', 'quiz'], ['canli', 'Canlı yarışma', 'bolt'], ['attendance', 'Yoklama', 'check'], ['notlar', 'Notlar', 'chart'], ['davranis', 'Davranış', 'star'], ['panolar', 'Panolar', 'board'], ['asistan', 'Asistan', 'spark'], ['messages', 'Mesajlar', 'chat'], ['people', 'Kişiler', 'users'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
+  teacher: [['overview', 'Genel bakış', 'home'], ['classes', 'Sınıflarım', 'grid'], ['assignments', 'Ödevler', 'file'], ['sinavlar', 'Sınavlar', 'quiz'], ['qbank', 'Soru Bankası', 'quiz'], ['canli', 'Canlı yarışma', 'bolt'], ['attendance', 'Yoklama', 'check'], ['notlar', 'Notlar', 'chart'], ['davranis', 'Davranış', 'star'], ['panolar', 'Panolar', 'board'], ['study', 'Zihin haritaları', 'file'], ['asistan', 'Asistan', 'spark'], ['messages', 'Mesajlar', 'chat'], ['people', 'Kişiler', 'users'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
   parent: [['overview', 'Genel bakış', 'home'], ['cocuklar', 'Çocuklarım', 'user'], ['messages', 'Mesajlar', 'chat'], ['asistan', 'Asistan', 'spark'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
-  student: [['overview', 'Genel bakış', 'home'], ['assignments', 'Ödevlerim', 'file'], ['sinavlar', 'Sınavlarım', 'quiz'], ['canli', 'Canlı yarışma', 'bolt'], ['notlar', 'Notlarım', 'chart'], ['puanlarim', 'Puanlarım', 'star'], ['attendance', 'Devamım', 'check'], ['panolar', 'Panolar', 'board'], ['asistan', 'Asistan', 'spark'], ['messages', 'Mesajlar', 'chat'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
+  student: [['overview', 'Genel bakış', 'home'], ['assignments', 'Ödevlerim', 'file'], ['sinavlar', 'Sınavlarım', 'quiz'], ['canli', 'Canlı yarışma', 'bolt'], ['notlar', 'Notlarım', 'chart'], ['puanlarim', 'Puanlarım', 'star'], ['attendance', 'Devamım', 'check'], ['panolar', 'Panolar', 'board'], ['study', 'Zihin haritaları', 'file'], ['asistan', 'Asistan', 'spark'], ['messages', 'Mesajlar', 'chat'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
 };
 const BADGES = ['messages', 'assignments'];
 // Yükleme sırasında gösterilen iskelet ekran (metin yerine).
@@ -86,7 +92,7 @@ function renderChrome() {
   $('#meAvatar').className = `avatar ${tone(me.role)}`;
   $('#meName').textContent = me.name;
   $('#meRole').textContent = me.className ? `${ROLE[me.role]} · ${me.className}` : ROLE[me.role];
-  $('#nav').innerHTML = NAV[me.role].map(([page, label, ic]) => (page === 'labs' ? labFolderHtml() :
+  $('#nav').innerHTML = NAV[me.role].map(([page, label, ic]) => (page === 'labs' ? labFolderHtml() : page === 'study' ? studyFolderHtml() :
     `<a class="nav-item" href="#/${page}" data-page="${page}">${icon(ic)}<span>${esc(label)}</span>${
       BADGES.includes(page) ? `<span class="nav-badge" data-badge="${page}" hidden></span>` : ''}</a>`)).join('');
   renderTabbar(me);
@@ -96,14 +102,22 @@ function labFolderHtml() {
   const kids = LAB_CHILDREN.map(([page, label, ic]) =>
     `<a class="nav-item nav-sub-item" href="#/${page}" data-page="${page}" tabindex="-1">${icon(ic)}<span>${esc(label)}</span></a>`).join('');
   return `<div class="nav-folder" id="labFolder">
-    <button class="nav-item nav-folder-btn" type="button" aria-expanded="false" aria-controls="labSub">${icon('chart')}<span>Laboratuvarlar</span><span class="nav-chevron" aria-hidden="true">▸</span></button>
+    <button class="nav-item nav-folder-btn" type="button" data-folder="lab" aria-expanded="false" aria-controls="labSub">${icon('chart')}<span>Laboratuvarlar</span><span class="nav-chevron" aria-hidden="true">▸</span></button>
     <div class="nav-sub" id="labSub" role="group" aria-label="Laboratuvarlar"><div class="nav-sub-inner">${kids}</div></div>
   </div>`;
 }
 
-// Klasörü aç/kapat: animasyon CSS'te (grid-template-rows) yapılır.
-function setLabFolder(open) {
-  const folder = document.getElementById('labFolder');
+function studyFolderHtml() {
+  const kids = STUDY_CHILDREN.map(([page, label, ic]) =>
+    `<a class="nav-item nav-sub-item" href="#/${page}" data-page="${page}" tabindex="-1">${icon(ic)}<span>${esc(label)}</span></a>`).join('');
+  return `<div class="nav-folder" id="studyFolder">
+    <button class="nav-item nav-folder-btn" type="button" data-folder="study" aria-expanded="false" aria-controls="studySub">${icon('file')}<span>Zihin haritaları</span><span class="nav-chevron" aria-hidden="true">▸</span></button>
+    <div class="nav-sub" id="studySub" role="group" aria-label="Zihin haritası dersleri"><div class="nav-sub-inner">${kids}</div></div>
+  </div>`;
+}
+
+function setNavFolder(name, open) {
+  const folder = document.getElementById(`${name}Folder`);
   if (!folder) return;
   folder.classList.toggle('open', open);
   folder.querySelector('.nav-folder-btn')?.setAttribute('aria-expanded', String(open));
@@ -115,13 +129,17 @@ document.getElementById('nav')?.addEventListener('click', e => {
   const btn = e.target.closest('.nav-folder-btn');
   if (!btn) return;
   e.preventDefault();
-  setLabFolder(!document.getElementById('labFolder')?.classList.contains('open'));
+  const name = btn.dataset.folder;
+  setNavFolder(name, !document.getElementById(`${name}Folder`)?.classList.contains('open'));
 });
 
 function highlight(page) {
   const inLab = LAB_CHILDREN.some(([key]) => key === page);
-  if (inLab) setLabFolder(true);
-  $('#nav .nav-folder-btn')?.classList.toggle('active', inLab);
+  const inStudy = STUDY_CHILDREN.some(([key]) => key === page);
+  if (inLab) setNavFolder('lab', true);
+  if (inStudy) setNavFolder('study', true);
+  $('#labFolder .nav-folder-btn')?.classList.toggle('active', inLab);
+  $('#studyFolder .nav-folder-btn')?.classList.toggle('active', inStudy);
   $$('.nav-item').forEach(link => {
     const active = link.dataset.page === page;
     link.classList.toggle('active', active);
@@ -132,7 +150,7 @@ function highlight(page) {
 
 // Telefonda alt gezinme çubuğu: rolün ilk dört sayfası ve menü düğmesi
 function renderTabbar(me) {
-  const tabs = NAV[me.role].filter(([page]) => page !== 'labs').slice(0, 4).map(([page, label, ic]) =>
+  const tabs = NAV[me.role].filter(([page]) => page !== 'labs' && page !== 'study').slice(0, 4).map(([page, label, ic]) =>
     `<a class="tab" href="#/${page}" data-tab="${page}">${icon(ic)}<span>${esc(label)}</span></a>`).join('');
   $('#tabbar').innerHTML = `${tabs}<button class="tab" type="button" data-action="open-menu" aria-label="Tüm menü">${icon('menu')}<span>Menü</span></button>`;
 }
@@ -191,7 +209,8 @@ async function routePublic() {
 let routeSeq = 0;
 async function routeApp() {
   const { page, params } = parseHash();
-  const entry = NAV[state.me.role].find(([key]) => key === page) || LAB_CHILDREN.find(([key]) => key === page) || (page === 'pano' ? ['pano', 'Pano'] : page === 'sinav' ? ['sinavlar', 'Sınav'] : page === 'karne' ? ['karne', 'Karne'] : null);
+  const studyEntry = ['student', 'teacher'].includes(state.me.role) ? STUDY_CHILDREN.find(([key]) => key === page) : null;
+  const entry = NAV[state.me.role].find(([key]) => key === page) || LAB_CHILDREN.find(([key]) => key === page) || studyEntry || (page === 'pano' ? ['pano', 'Pano'] : page === 'sinav' ? ['sinavlar', 'Sınav'] : page === 'karne' ? ['karne', 'Karne'] : null);
   const view = $('#view');
   if (!entry) {
     showApp();

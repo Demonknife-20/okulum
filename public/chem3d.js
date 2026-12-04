@@ -12,8 +12,8 @@ import { titrationState } from './titration.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  SUBSTANCES, ELEMENTS, elementLayout, elementBySymbol, elementItemKey, ensureElementSubstance,
-  applicableReactions, mixtureProps, stepTemperature, doseRate, requiredPpe, missingPpe, elementInfo, itemMass, productsFor,
+  SUBSTANCES, ELEMENTS, elementLayout, ensureElementSubstance,
+  applicableReactions, stepTemperature, doseRate, requiredPpe, missingPpe, elementInfo, itemMass, productsFor,
   POUR_AMOUNT, CAPACITY_ML, fillFraction, amountsMixture,
 } from './chemistry.js';
 
@@ -28,7 +28,6 @@ const BURNER_POS = [0, 0.05];
 const HEAT_RANGE = 0.3;
 const TUBE_START = [[-0.8, -0.1], [0.8, -0.1], [0, -0.35]];
 const MAX_TUBES = 5;
-const GLASS_H = 0.4;
 const CONTENT_H = 0.36;
 const MAX_PARTICLES = 420;
 const MAX_CONTENTS = 3;
@@ -601,7 +600,6 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   let tripodOn = false;
   const worn = new Set();   // giyilen koruyucu ekipman
   const equipTweens = [];   // ekipman giyme animasyonları
-  let armTime = -1;         // kullanılmıyor (geriye dönük uyum)
   let reachT = 0;           // elin uzanma animasyonu
   let moving = false;
   let shake = 0;
@@ -759,11 +757,11 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       src.connect(band).connect(gain).connect(audioCtx.destination);
       src.start();
       flameNode = { src, gain };
-    } catch (e) { /* ses desteklenmiyorsa sessiz devam */ }
+    } catch { /* ses desteklenmiyorsa sessiz devam */ }
   };
   const stopFlameSound = () => {
     if (!flameNode) return;
-    try { flameNode.src.stop(); } catch (e) { /* zaten durmuş */ }
+    try { flameNode.src.stop(); } catch { /* zaten durmuş */ }
     flameNode = null;
   };
 

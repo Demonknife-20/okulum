@@ -8,7 +8,7 @@ import { runPython, highlightPython, pyHint } from './pyterm.js';
 import { fxEnabled, setFx } from './fx.js';
 import { microscopeField } from './biology.js';
 import { guideProgress } from './chem-guide.js';
-import { inclinedPlane, inclinedSeries, freeFall, freeFallSeries, collision1D, pendulum as pendulumPhys, pendulumSeries, pushedBlockSeries, SURFACES } from './physics.js';
+import { inclinedSeries, freeFall, freeFallSeries, collision1D, pendulum as pendulumPhys, pendulumSeries, pushedBlockSeries, SURFACES } from './physics.js';
 import { evaluatePolynomial, polynomialRoots, quadraticRoots, quadraticSteps, solveLinearSystem, triangleFromSides, describeNumbers, percentChange, compoundGrowth, primeFactors, gcdLcm, combinatorics } from './math-tools.js';
 import { helpHtml } from './help.js';
 import { initChem3d, CHEM3D_MATERIALS } from './chem3d.js';
@@ -1801,6 +1801,42 @@ ACTIONS['ai-suggest'] = el => {
 
 ACTIONS['ai-new'] = () => setQuery('asistan', {});
 
+async function streamAiMessage(message, conversationId, onDelta) {
+  const res = await fetch(apiUrl('/ai/chat/stream'), {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, conversationId }),
+  });
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Asistan şu an yanıt veremiyor.');
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let done = null;
+  for (;;) {
+    const { value, done: finished } = await reader.read();
+    if (finished) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut = buffer.indexOf('\n\n');
+    while (cut >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      cut = buffer.indexOf('\n\n');
+      const event = (block.match(/^event: (.+)$/m) || [])[1];
+      const dataLine = block.match(/^data: (.+)$/m);
+      const data = dataLine ? JSON.parse(dataLine[1]) : {};
+      if (event === 'delta') onDelta(data.text);
+      else if (event === 'error') throw new Error(data.message);
+      else if (event === 'done') done = data;
+    }
+  }
+  if (!done) throw new Error('Yanıt tamamlanamadı. Lütfen tekrar deneyin.');
+  return done;
+}
+
 // Sohbet geçmişi kalıcı olarak silinir (mesajlarıyla birlikte); kullanıcı onayı alınır.
 ACTIONS['ai-del-conv'] = async el => {
   const yes = await confirmDialog('Sohbeti sil', 'Bu sohbet ve içindeki tüm mesajlar kalıcı olarak silinecek. Bu işlem geri alınamaz.');
@@ -1832,43 +1868,11 @@ FORMS['ai-chat'] = async form => {
   let reply = '';
   let done = null;
   try {
-    const res = await fetch(apiUrl('/ai/chat/stream'), {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, conversationId }),
-    });
-    if (!res.ok || !res.body) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'Asistan şu an yanıt veremiyor.');
-    }
     const md = pending?.querySelector('.md');
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    for (;;) {
-      const { value, done: finished } = await reader.read();
-      if (finished) break;
-      buffer += decoder.decode(value, { stream: true });
-      let cut = buffer.indexOf('\n\n');
-      while (cut >= 0) {
-        const block = buffer.slice(0, cut);
-        buffer = buffer.slice(cut + 2);
-        cut = buffer.indexOf('\n\n');
-        const event = (block.match(/^event: (.+)$/m) || [])[1];
-        const dataLine = block.match(/^data: (.+)$/m);
-        const data = dataLine ? JSON.parse(dataLine[1]) : {};
-        if (event === 'delta') {
-          reply += data.text;
-          if (md) { md.innerHTML = renderMarkdown(reply); box.scrollTop = box.scrollHeight; }
-        } else if (event === 'error') {
-          throw new Error(data.message);
-        } else if (event === 'done') {
-          done = data;
-        }
-      }
-    }
-    if (!done) throw new Error('Yanıt tamamlanamadı. Lütfen tekrar deneyin.');
+    done = await streamAiMessage(message, conversationId, text => {
+      reply += text;
+      if (md) { md.innerHTML = renderMarkdown(reply); box.scrollTop = box.scrollHeight; }
+    });
   } catch (error) {
     pending?.remove();
     userBubble?.remove();
@@ -1880,6 +1884,156 @@ FORMS['ai-chat'] = async form => {
   const status = await api('/ai/status');
   const remain = document.querySelector('#aiRemain');
   if (remain) remain.textContent = `Bugün kalan soru: ${status.remaining} / ${status.limit}`;
+};
+
+const STUDY_TOPICS = {
+  Fizik: [
+    ['Hareket ve kuvvet', 'Sürat, ivme ve Newton yasalarını ilişkilendir.'],
+    ['İş, güç ve enerji', 'Enerji türlerini ve dönüşümlerini keşfet.'],
+    ['Basınç ve kaldırma kuvveti', 'Katı, sıvı ve gaz basıncını karşılaştır.'],
+    ['Elektrik devreleri', 'Akım, gerilim ve direnç arasındaki bağı kur.'],
+    ['Dalgalar ve ses', 'Dalga özelliklerini ve sesin yayılmasını incele.'],
+    ['Işık ve optik', 'Yansıma, kırılma ve mercekleri özetle.'],
+  ],
+  Kimya: [
+    ['Atom ve periyodik sistem', 'Atom yapısından elementlerin sınıflandırılmasına ilerle.'],
+    ['Kimyasal bağlar', 'İyonik ve kovalent bağların nasıl oluştuğunu gör.'],
+    ['Maddenin hâlleri', 'Tanecik modeliyle hâl değişimlerini açıkla.'],
+    ['Asitler ve bazlar', 'Özellikleri, pH değerini ve günlük örnekleri karşılaştır.'],
+    ['Kimyasal tepkimeler', 'Tepkime türlerini ve denkleştirmeyi özetle.'],
+    ['Karışımlar', 'Homojen ve heterojen karışımları ayırma yöntemleriyle eşleştir.'],
+  ],
+  Edebiyat: [
+    ['Şiir bilgisi', 'Ölçü, uyak, nazım birimi ve şiir türlerini keşfet.'],
+    ['Söz sanatları', 'Benzetme, kişileştirme ve diğer sanatları örnekle öğren.'],
+    ['Hikâye ve roman', 'Olay, kişi, zaman, mekân ve anlatıcıyı incele.'],
+    ['Edebî akımlar', 'Akımların dönemlerini ve belirgin özelliklerini karşılaştır.'],
+    ['Anlatım biçimleri', 'Öyküleme, betimleme ve düşünceyi geliştirme yollarını ayır.'],
+    ['Cümlede anlam', 'Anlam ilişkilerini ve cümle yorumlamayı çalış.'],
+  ],
+  Tarih: [
+    ['Tarih ve zaman', 'Kronoloji, kaynaklar ve tarihî bilginin oluşumunu öğren.'],
+    ['İlk Çağ uygarlıkları', 'Uygarlıkları bulundukları bölge ve katkılarıyla tanı.'],
+    ['İlk Türk devletleri', 'Yönetim, toplum ve kültür özelliklerini bir araya getir.'],
+    ['Osmanlı’nın kuruluşu', 'Kuruluş sürecini ve büyümeyi etkileyen koşulları incele.'],
+    ['Kurtuluş Savaşı', 'Hazırlık döneminden askerî başarılara uzanan süreci izle.'],
+    ['Cumhuriyet ve inkılaplar', 'Yenilikleri amaçları ve etkileriyle ilişkilendir.'],
+  ],
+};
+
+async function pageZihinHaritasi(subject) {
+  const status = await api('/ai/status');
+  const header = head(`${subject} zihin haritası`, 'Konu başlığını ve zorlandığın noktaları yaz; yapay zekâdan sana uygun çalışma içeriği iste.');
+  if (!status.enabled) {
+    return { html: `${header}${panel('Yapay zekâ', '', empty('Asistan henüz etkin değil', 'Okul yöneticisi asistanı etkinleştirmek için yapay zekâ anahtarını tanımlamalı.'))}` };
+  }
+  if (!status.accepted) return { html: `${header}${aiConsentView(status.notice)}` };
+
+  return { html: `
+    ${header}
+    <div class="ai-banner" role="note">
+      <span>${icon('check')}<span>Bu içerikler Asistan üzerinden oluşturulur ve sohbet geçmişine kaydedilir. Kişisel bilgi yazmayın.</span></span>
+      <a class="link" href="#/asistan">Asistanı aç</a>
+    </div>
+    <section class="panel study-panel">
+      <div class="pad">
+        <form class="stack" data-form="study-ai" data-subject="${esc(subject)}">
+          <fieldset class="study-topics">
+            <legend>Bir konu seç <small>· hazır başlıklardan birine dokun</small></legend>
+            <div class="study-topic-list" role="group" aria-label="${esc(subject)} konu başlıkları">
+              ${STUDY_TOPICS[subject].map(([topic, detail]) => `<button class="study-topic" type="button" data-action="study-topic" data-topic="${esc(topic)}" aria-pressed="false"><strong>${esc(topic)}</strong><small>${esc(detail)}</small></button>`).join('')}
+            </div>
+          </fieldset>
+          <label class="field"><span>Konu başlığı</span>
+            <input name="topic" data-input="study-topic" maxlength="160" placeholder="Yukarıdan seç veya kendi konunu yaz" required>
+          </label>
+          <fieldset class="study-formats">
+            <legend>Nasıl çalışalım?</legend>
+            <input type="hidden" name="format" value="map">
+            <div class="study-format-list" role="group" aria-label="Çalışma içeriği türü">
+              <button class="study-format" type="button" data-action="study-format" data-format="map" aria-pressed="true"><strong>Zihin haritası</strong><small>Konuyu dallara ayır</small></button>
+              <button class="study-format" type="button" data-action="study-format" data-format="quiz" aria-pressed="false"><strong>Test</strong><small>5 çoktan seçmeli soru</small></button>
+              <button class="study-format" type="button" data-action="study-format" data-format="open" aria-pressed="false"><strong>Açık uçlu</strong><small>Yorumlama soruları</small></button>
+              <button class="study-format" type="button" data-action="study-format" data-format="all" aria-pressed="false"><strong>Hepsi</strong><small>Harita ve sorular</small></button>
+            </div>
+          </fieldset>
+          <label class="field"><span>En çok zorlandığım nokta <small>(isteğe bağlı)</small></span>
+            <textarea name="weakness" maxlength="500" placeholder="Örn. kuvvetleri ayırt etmekte zorlanıyorum"></textarea>
+          </label>
+          <p class="form-error" data-error role="alert"></p>
+          <div class="form-actions"><button class="btn primary" type="submit">${icon('spark')}<span>Çalışma içeriği oluştur</span></button></div>
+        </form>
+      </div>
+    </section>
+    <section class="panel study-result" id="studyResult" aria-live="polite">
+      <div class="pad"><p class="muted">Oluşturduğun içerik burada görünecek.</p></div>
+    </section>` };
+}
+
+ACTIONS['study-topic'] = el => {
+  const form = el.closest('form[data-form="study-ai"]');
+  const input = form?.querySelector('[name=topic]');
+  if (!input) return;
+  input.value = el.dataset.topic;
+  form.querySelectorAll('.study-topic').forEach(button => button.setAttribute('aria-pressed', String(button === el)));
+  input.focus();
+};
+
+INPUTS['study-topic'] = el => {
+  el.form?.querySelectorAll('.study-topic').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.topic === el.value.trim()));
+  });
+};
+
+ACTIONS['study-format'] = el => {
+  const form = el.closest('form[data-form="study-ai"]');
+  const input = form?.querySelector('[name=format]');
+  if (!input) return;
+  input.value = el.dataset.format;
+  form.querySelectorAll('.study-format').forEach(button => button.setAttribute('aria-pressed', String(button === el)));
+};
+
+FORMS['study-ai'] = async form => {
+  const subjectName = form.dataset.subject;
+  const topic = val(form, 'topic').trim();
+  const weakness = val(form, 'weakness').trim();
+  const format = val(form, 'format');
+  if (!Object.prototype.hasOwnProperty.call(STUDY_TOPICS, subjectName)) throw new Error('Geçerli bir ders sayfası açın.');
+  if (!topic) throw new Error('Çalışmak istediğin konuyu yaz.');
+
+  const formatPrompts = {
+    map: 'Yalnızca bu konuya odaklanan bir zihin haritası hazırla. Markdown başlıkları ve iç içe maddelerle ana kavramı, temel dalları, önemli ilişkileri ve kısa örnekleri göster.',
+    quiz: 'Konuya uygun 5 çoktan seçmeli soru hazırla. Her soruda A-D seçenekleri bulunsun; en sonda cevap anahtarı ve kısa açıklamalar ver.',
+    open: 'Konuya uygun 5 açık uçlu soru hazırla. Soruları kolaydan zora sırala; en sonda kısa cevap ipuçları ver.',
+    all: 'Önce Markdown başlıkları ve iç içe maddelerle zihin haritası, sonra 5 çoktan seçmeli soru ve cevap anahtarı, son olarak 3 açık uçlu soru ve kısa cevap ipuçları hazırla.',
+  };
+  if (!formatPrompts[format]) throw new Error('Geçerli bir çalışma biçimi seçin.');
+  const message = [
+    `Ders: ${subjectName}`,
+    `Konu: ${topic}`,
+    weakness ? `Özellikle zorlandığım nokta: ${weakness}` : '',
+    formatPrompts[format],
+    'Türkçe, anlaşılır ve öğrencinin kendi öğrenmesini destekleyecek şekilde yanıtla. Bilmediğin bilgileri uydurma.',
+  ].filter(Boolean).join('\n');
+
+  const result = document.getElementById('studyResult');
+  const conversationId = result.dataset.conversationId || null;
+  result.innerHTML = '<div class="pad"><p class="muted" role="status">İçerik hazırlanıyor…</p></div>';
+  let reply = '';
+  try {
+    const done = await streamAiMessage(message, conversationId, text => {
+      reply += text;
+      result.innerHTML = `<div class="pad study-answer ${format === 'map' || format === 'all' ? 'is-map' : ''}"><div class="md">${renderMarkdown(reply)}</div></div>`;
+    });
+    result.dataset.conversationId = done.conversationId;
+    result.innerHTML = `<div class="pad study-answer ${format === 'map' || format === 'all' ? 'is-map' : ''}">
+      <div class="study-result-head"><h2>${esc(subjectName)} · ${esc(topic)}</h2><a class="btn ghost sm" href="#/asistan?c=${esc(done.conversationId)}">Sohbette devam et</a></div>
+      <div class="md">${renderMarkdown(reply)}</div>
+    </div>`;
+  } catch (error) {
+    result.innerHTML = '<div class="pad"><p class="muted">Yanıt alınamadı. Formdaki hata mesajını kontrol edip tekrar deneyebilirsin.</p></div>';
+    throw error;
+  }
 };
 
 async function pageAsistan(params) {
@@ -4658,7 +4812,7 @@ function setupChem3dFullscreen() {
     try {
       if (document.fullscreenElement === wrap) await document.exitFullscreen();
       else await wrap.requestFullscreen();
-    } catch (error) {
+    } catch {
       toast('Tam ekran açılamadı. Tarayıcınızı kontrol edin.', 'error');
     }
   });
@@ -5942,7 +6096,7 @@ function setupPolyPlot() {
     const R = get('range') || 6;
     box.querySelector('[data-out=range]').textContent = `±${R}`;
     // Katsayıları baştaki sıfırları atarak kullan
-    const coeffs = [a, b, c, d].reduce((acc, v, i, arr) => (acc.length || v !== 0 || i === 3 ? [...acc, v] : acc), []);
+    const coeffs = [a, b, c, d].reduce((acc, v, i) => (acc.length || v !== 0 || i === 3 ? [...acc, v] : acc), []);
     const roots = polynomialRoots(coeffs.length ? coeffs : [0], -R, R);
     box.querySelector('[data-res=roots]').textContent = roots.length ? roots.join(', ') : 'yok (bu aralıkta)';
     box.querySelector('[data-res=eq]').textContent = `${a}x³ + ${b}x² + ${c}x + ${d}`.replace(/\+ -/g, '− ');
@@ -6113,6 +6267,10 @@ const PAGES = {
   messages: pageMessages, people: pagePeople, school: pageSchool, audit: pageAudit,
   yardim: async () => ({ html: helpHtml() }),
   panolar: pagePanolar, pano: pageBoard, asistan: pageAsistan,
+  'zihin-fizik': () => pageZihinHaritasi('Fizik'),
+  'zihin-kimya': () => pageZihinHaritasi('Kimya'),
+  'zihin-edebiyat': () => pageZihinHaritasi('Edebiyat'),
+  'zihin-tarih': () => pageZihinHaritasi('Tarih'),
   cocuklar: pageCocuklar, sinavlar: pageSinavlar, sinav: pageSinav, notlar: pageNotlar,
   davranis: pageDavranis, puanlarim: pagePuanlarim, program: pageProgram, takvim: pageTakvim, karne: pageKarne, canli: pageCanli, analiz: pageAnaliz, izin: pageIzin, gece: pageGece, geogebra: pageGeogebra, deneyler: pageFizik, fizik: pageFizik, kimya: pageKimya, kimya3d: pageKimya3d, biyoloji: pageBiyoloji, bilgisayar: pageBilgisayar, qbank: pageQbank,
 };
