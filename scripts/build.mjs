@@ -64,6 +64,7 @@ fs.copyFileSync(path.join(src, 'google7d574616643a9434.html'), path.join(out, 'g
 for (const asset of ['icon-192.png', 'icon-512.png', 'brand-mark.png', 'logo.png', 'robots.txt']) {
   fs.copyFileSync(path.join(src, asset), path.join(out, asset));
 }
+fs.cpSync(path.join(src, 'topography'), path.join(out, 'topography'), { recursive: true });
 
 const kb = file => (fs.statSync(path.join(out, file)).size / 1024).toFixed(1);
 console.log(`dist hazır: ${jsFile} (${kb(jsFile)} KB), ${cssFile} (${kb(cssFile)} KB)`);

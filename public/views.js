@@ -6173,6 +6173,13 @@ function setupMicroscope() {
   update();
 }
 
+function pageTopography() {
+  return {
+    html: `${head('Türkiye Topoğrafya', 'Türkiye’nin yükselti, izohips, kabartma ve kesit profili haritasını keşfedin.')}
+      ${panel('Etkileşimli harita', '2D ve 3D topoğrafya araçları', '<iframe class="topography-frame" src="/topography/" title="Türkiye topoğrafya haritası" loading="lazy"></iframe>')}`,
+  };
+}
+
 async function pageGeogebra() {
   const { materials } = await api('/geogebra/materials');
   const staff = state.me.role === 'teacher' || state.me.role === 'principal';
@@ -6272,7 +6279,7 @@ const PAGES = {
   'zihin-edebiyat': () => pageZihinHaritasi('Edebiyat'),
   'zihin-tarih': () => pageZihinHaritasi('Tarih'),
   cocuklar: pageCocuklar, sinavlar: pageSinavlar, sinav: pageSinav, notlar: pageNotlar,
-  davranis: pageDavranis, puanlarim: pagePuanlarim, program: pageProgram, takvim: pageTakvim, karne: pageKarne, canli: pageCanli, analiz: pageAnaliz, izin: pageIzin, gece: pageGece, geogebra: pageGeogebra, deneyler: pageFizik, fizik: pageFizik, kimya: pageKimya, kimya3d: pageKimya3d, biyoloji: pageBiyoloji, bilgisayar: pageBilgisayar, qbank: pageQbank,
+  davranis: pageDavranis, puanlarim: pagePuanlarim, program: pageProgram, takvim: pageTakvim, karne: pageKarne, canli: pageCanli, analiz: pageAnaliz, izin: pageIzin, gece: pageGece, geogebra: pageGeogebra, deneyler: pageFizik, fizik: pageFizik, kimya: pageKimya, kimya3d: pageKimya3d, biyoloji: pageBiyoloji, bilgisayar: pageBilgisayar, topography: pageTopography, qbank: pageQbank,
 };
 export function renderView(page, params) {
   if (page === 'overview' && state.me.role === 'parent') return pageParentOverview();

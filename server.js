@@ -68,6 +68,13 @@ const SECURITY = {
     "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
   ].join('; '),
 };
+const TOPOGRAPHY_CSP = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com",
+  "connect-src 'self' https://tiles.openfreemap.org https://s3.amazonaws.com https://server.arcgisonline.com https://photon.komoot.io",
+  "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'",
+].join('; ');
 
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
@@ -113,12 +120,16 @@ function sendNotFound(res, base) {
 }
 
 function serveStatic(res, pathname, base) {
-  const requested = pathname === '/' ? '/index.html' : pathname;
+  const requested = pathname === '/' ? '/index.html' : pathname === '/topography/' ? '/topography/index.html' : pathname;
   const file = path.normalize(path.join(PUBLIC, requested));
   if (!file.startsWith(PUBLIC + path.sep)) return sendNotFound(res, base);
   fs.stat(file, (error, stat) => {
     if (error || !stat.isFile()) return sendNotFound(res, base);
     const hashed = /\.[A-Za-z0-9]{8,}\.(js|css)$/.test(file);
+    if (requested.startsWith('/topography/')) {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+      res.setHeader('Content-Security-Policy', TOPOGRAPHY_CSP);
+    }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache' });
     fs.createReadStream(file).pipe(res);
   });
@@ -203,6 +214,11 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/platform' || url.pathname === '/platform/') {
     return serveStatic(res, '/platform.html', base);
   }
+  if (url.pathname === '/topography') {
+    res.writeHead(308, { Location: '/topography/', 'Cache-Control': 'no-cache' });
+    return res.end();
+  }
+  if (url.pathname.startsWith('/topography/')) return serveStatic(res, url.pathname, base);
   if (url.pathname === '/api/schools' && req.method === 'GET') {
     try {
       return send(res, 200, { schools: await tenancy.listSchools() });

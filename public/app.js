@@ -17,6 +17,7 @@ const LAB_CHILDREN = [
   ['kimya3d', 'Kimya 3D Laboratuvarı', 'cube'],
   ['biyoloji', 'Biyoloji Laboratuvarı', 'chart'],
   ['bilgisayar', 'Bilgisayar Laboratuvarı', 'chart'],
+  ['topography', 'Türkiye Topoğrafya', 'chart'],
 ];
 const STUDY_CHILDREN = [
   ['zihin-fizik', 'Fizik', 'file'],

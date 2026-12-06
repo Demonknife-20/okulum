@@ -38,6 +38,8 @@ test('derleme: dist sayfalarındaki her betik ve stil SRI taşır, özet dosyayl
   if (!fs.existsSync(path.join(dist, 'index.html'))) {
     return t.skip('dist/ derlenmedi; önce npm run build çalıştırılmalı');
   }
+  const topoHtml = fs.readFileSync(path.join(dist, 'topography', 'index.html'), 'utf8');
+  assert.match(topoHtml, /\/topography\/assets\//, 'topoğrafya uygulaması kendi statik paketini kullanmalı');
   for (const page of ['index.html', 'platform.html']) {
     const html = fs.readFileSync(path.join(dist, page), 'utf8');
     const assets = tagSources(html).filter(({ url }) => /\.(js|css)$/.test(url));
