@@ -2087,7 +2087,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   .content{padding-inline:14px}
 }
 @media (prefers-reduced-motion:reduce){
-  .btn,.role-card,.stat,.icon-btn,.nav-item{transition:none!important}
+  .btn,.role-card,.stat,.icon-btn,.nav-item,.school-card,.school-search-shell{transition:none!important}
+  .school-search-pulse,.school-search-particle{animation:none!important}
 }
 
 .school-directory{margin:0 auto 54px;max-width:1100px;scroll-margin-top:24px}
@@ -2116,6 +2117,96 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 @media(max-width:640px){
   .school-directory{margin-bottom:40px}
   .platform-admin .panel{padding:17px}
+}
+
+.school-showcase{padding:34px 0 20px}
+.school-showcase .container{max-width:1100px;margin:0 auto}
+.school-showcase .page-header{margin-bottom:22px}
+.school-showcase .page-header h1{margin:6px 0 8px;font-size:38px;letter-spacing:-.04em}
+.school-showcase .page-header .subtitle{max-width:620px}
+.school-search-shell{
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  max-width:680px;
+  min-height:58px;
+  margin:0 0 14px;
+  padding:6px;
+  border:1px solid var(--line-2);
+  border-radius:18px;
+  background:var(--surface);
+  box-shadow:var(--sh-1);
+  transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.school-search-shell:focus-within{
+  border-color:color-mix(in srgb,var(--brand) 58%,var(--line));
+  box-shadow:0 0 0 5px color-mix(in srgb,var(--brand) 11%,transparent),var(--sh-2);
+  transform:translateY(-1px);
+}
+.school-search-shell input[type=search]{width:100%;min-height:44px;border:0;background-position:14px 50%;box-shadow:none}
+.school-search-shell input[type=search]:focus{border:0;box-shadow:none}
+.school-search-button{
+  min-width:72px;height:44px;margin-left:4px;border:0;border-radius:12px;
+  background:var(--brand);color:var(--on-brand,#fff);font:800 14px var(--f-body);
+  cursor:pointer;box-shadow:0 7px 18px color-mix(in srgb,var(--brand) 24%,transparent)
+}
+.school-search-button:hover{filter:brightness(.96)}
+.school-search-button:active{transform:scale(.96)}
+.school-search-count{position:absolute;right:88px;bottom:-25px;color:var(--muted);font-size:12px;pointer-events:none}
+.school-search-pulse{animation:school-search-pulse .34s ease}
+.school-search-particle{
+  position:absolute;z-index:5;left:36px;top:16px;max-width:230px;
+  overflow:hidden;color:var(--brand);font-size:13px;font-weight:800;
+  white-space:nowrap;text-overflow:ellipsis;pointer-events:none
+}
+.school-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin-top:18px
+}
+.school-card{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:13px;
+  min-height:104px;
+  padding:16px;
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:var(--surface);
+  box-shadow:var(--sh-1);
+  will-change:transform,opacity
+}
+.school-card[hidden]{display:none!important}
+.school-card:hover{border-color:color-mix(in srgb,var(--brand) 32%,var(--line));box-shadow:var(--sh-2);transform:translateY(-2px)}
+.school-card-leaving{pointer-events:none}
+.school-logo{
+  display:grid;place-items:center;width:52px;height:52px;border-radius:14px;
+  background:var(--brand-soft);color:var(--brand);font-size:16px;font-weight:900
+}
+.school-info{min-width:0}
+.school-name{margin:0 0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.school-meta{margin:0;color:var(--muted);font-size:13px}
+.school-cta{
+  margin-top:24px;padding:22px;border:1px solid var(--line);border-radius:18px;
+  background:color-mix(in srgb,var(--brand-soft) 45%,var(--surface));text-align:center
+}
+.school-cta h2{margin:0 0 7px}
+.school-cta p{margin:0 0 14px;color:var(--muted)}
+@keyframes school-search-pulse{
+  0%{box-shadow:var(--sh-1)}
+  45%{box-shadow:0 0 0 6px color-mix(in srgb,var(--brand) 10%,transparent),var(--sh-2)}
+  100%{box-shadow:var(--sh-1)}
+}
+@media(max-width:760px){
+  .school-showcase{padding-top:24px}
+  .school-showcase .page-header h1{font-size:30px}
+  .school-grid{grid-template-columns:1fr}
+  .school-card{grid-template-columns:auto minmax(0,1fr)}
+  .school-card .btn{grid-column:1/-1;width:100%}
+  .school-search-count{right:82px}
 }
 
 /* Password reveal, expressive page transitions and successful sign-in */
