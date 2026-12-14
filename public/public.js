@@ -177,6 +177,110 @@ document.addEventListener('click', event => {
   document.querySelector('#school-directory')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
+const filterSchoolCards = (cards, query) => {
+  if (!cards.length) return;
+  const shell = document.querySelector('.school-search-shell');
+  const button = shell?.querySelector('.school-search-button');
+  const visibleBefore = new Map(cards.filter(card => !card.hidden).map(card => [card, card.getBoundingClientRect()]));
+  const matches = cards.map(card => {
+    const text = card.textContent.toLocaleLowerCase('tr-TR');
+    return [card, !query || text.includes(query)];
+  });
+  let visibleCount = 0;
+
+  matches.forEach(([card, matchesQuery], index) => {
+    if (matchesQuery) {
+      visibleCount += 1;
+      if (card.hidden) {
+        card.hidden = false;
+        card.classList.remove('school-card-leaving');
+        card.classList.add('school-card-entering');
+      }
+    } else if (!card.hidden) {
+      card.classList.add('school-card-leaving');
+    }
+  });
+
+  const count = document.querySelector('[data-school-search-count]');
+  if (count) {
+    count.textContent = query
+      ? `${visibleCount} okul bulundu`
+      : `${visibleCount} okul`;
+  }
+
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    matches.forEach(([card, matchesQuery]) => {
+      if (!matchesQuery) card.hidden = true;
+      card.classList.remove('school-card-leaving');
+    });
+  } else {
+    matches.forEach(([card, matchesQuery]) => {
+      if (matchesQuery || card.hidden) return;
+      card.animate([
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+        { opacity: 0, transform: 'translateY(12px) scale(.94)' }
+      ], { duration: 180, easing: 'ease-in' }).finished.finally(() => {
+        const input = document.querySelector('#schoolSearch');
+        const currentQuery = input?.value.trim().toLocaleLowerCase('tr-TR') || '';
+        if (currentQuery && !card.textContent.toLocaleLowerCase('tr-TR').includes(currentQuery)) card.hidden = true;
+        card.classList.remove('school-card-leaving');
+      });
+    });
+    matches.forEach(([card, matchesQuery], index) => {
+      if (!matchesQuery) return;
+      const next = card.getBoundingClientRect();
+      const wasVisible = visibleBefore.has(card);
+      card.classList.remove('school-card-entering');
+
+      if (!wasVisible) {
+        const origin = button?.getBoundingClientRect() || shell?.getBoundingClientRect();
+        if (origin) {
+          const dx = origin.left + origin.width / 2 - (next.left + next.width / 2);
+          const dy = origin.top + origin.height / 2 - (next.top + next.height / 2);
+          card.animate([
+            { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(.82)` },
+            { opacity: 1, transform: 'translate(0, 0) scale(1)' }
+          ], { duration: 520, delay: Math.min(index * 70, 280), easing: 'cubic-bezier(.2,.75,.25,1)' });
+        }
+      } else {
+        const before = visibleBefore.get(card);
+        if (before) {
+          const dx = before.left - next.left;
+          const dy = before.top - next.top;
+          if (dx || dy) card.animate([
+            { transform: `translate(${dx}px, ${dy}px)` },
+            { transform: 'translate(0, 0)' }
+          ], { duration: 260, easing: 'cubic-bezier(.2,.75,.25,1)' });
+        }
+      }
+    });
+
+    shell?.classList.remove('school-search-pulse');
+    void shell?.offsetWidth;
+    shell?.classList.add('school-search-pulse');
+  }
+};
+
+const animateSearchQuery = input => {
+  const shell = input.closest('.school-search-shell');
+  if (!shell || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const button = shell.querySelector('.school-search-button');
+  const query = input.value.trim();
+  if (!query) return;
+  const particle = document.createElement('span');
+  particle.className = 'school-search-particle';
+  particle.textContent = query.slice(-12);
+  shell.append(particle);
+  const start = input.getBoundingClientRect();
+  const end = button?.getBoundingClientRect();
+  const dx = end ? end.left + end.width / 2 - (start.left + 28) : 0;
+  particle.animate([
+    { opacity: 0, transform: 'translate(18px, 0) scale(.9)' },
+    { opacity: .85, offset: .25, transform: 'translate(40px, -8px) scale(.78)' },
+    { opacity: 0, transform: `translate(${dx}px, 0) scale(.3)` }
+  ], { duration: 620, easing: 'cubic-bezier(.2,.7,.2,1)' }).finished.finally(() => particle.remove());
+};
+
 document.addEventListener('input', event => {
   if (!event.target.matches('[data-school-search]')) return;
   const query = event.target.value.trim().toLocaleLowerCase('tr-TR');
@@ -189,6 +293,7 @@ document.addEventListener('input', event => {
   }
   const empty = document.querySelector('[data-school-empty]');
   if (empty) empty.hidden = visible > 0;
+  animateSearchQuery(event.target);
 });
 
 // Okul vitrini arama ve filtre
@@ -196,11 +301,29 @@ document.addEventListener('input', event => {
   if (!event.target.matches('#schoolSearch')) return;
   const query = document.querySelector('#schoolSearch')?.value.trim().toLocaleLowerCase('tr-TR') || '';
   const cards = [...document.querySelectorAll('.school-card')];
-  for (const card of cards) {
-    const text = card.textContent.toLocaleLowerCase('tr-TR');
-    const matchesQuery = text.includes(query);
-    card.hidden = !matchesQuery;
-  }
+  filterSchoolCards(cards, query);
+  animateSearchQuery(event.target);
+});
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-action="run-school-search"]');
+  if (!button) return;
+  const input = document.querySelector('#schoolSearch');
+  if (!input) return;
+  const query = input.value.trim().toLocaleLowerCase('tr-TR');
+  const cards = [...document.querySelectorAll('.school-card')];
+  filterSchoolCards(cards, query);
+  button.animate([
+    { transform: 'scale(.92)' },
+    { transform: 'scale(1)' }
+  ], { duration: 220, easing: 'ease-out' });
+  document.querySelector('#schoolGrid')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || !event.target.matches('#schoolSearch')) return;
+  event.preventDefault();
+  event.target.closest('.school-search-shell')?.querySelector('[data-action="run-school-search"]')?.click();
 });
 
 // Giriş ve kurulum formları. Başarılıysa uygulama kabuğuna geçilmesi için olay yayınlanır.
@@ -293,8 +416,12 @@ async function schoolShowcaseView() {
       <h1>Okulunu bul</h1>
       <p class="subtitle">Okulum kullanan okulları bulun ve kendi giriş sayfalarına gidin.</p>
     </div>
-    <div class="school-search">
+    <div class="school-search-shell">
       <input type="search" id="schoolSearch" placeholder="Okul adı veya şehir ara…" aria-label="Okul arama" autocomplete="off">
+      <button class="school-search-button" type="button" data-action="run-school-search" aria-label="Okulları ara">
+        <span aria-hidden="true">Ara</span>
+      </button>
+      <span class="school-search-count" data-school-search-count aria-live="polite">${schools.length} okul</span>
     </div>
     <div class="school-grid" id="schoolGrid">${grid}</div>
     <div class="school-cta">
