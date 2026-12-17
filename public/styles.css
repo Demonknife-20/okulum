@@ -3618,3 +3618,16 @@ input:focus,select:focus,textarea:focus{
 @media(prefers-reduced-motion:reduce){
   .panel::before,.panel-head h2::before,.card-item::before{transition:none!important}
 }
+
+/* ---------- Canlandırma: istatistik kartları ve düğmeler ---------- */
+@keyframes statBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes iconPop{0%{transform:scale(.4) rotate(-14deg);opacity:0}70%{transform:scale(1.12) rotate(3deg);opacity:1}100%{transform:none;opacity:1}}
+.stat::before{transform-origin:left center;animation:statBar .9s var(--ease) backwards;animation-delay:.1s}
+.stat-icon{animation:iconPop .6s var(--ease) backwards;animation-delay:.2s}
+.stats>.stat:nth-child(2)::before,.stats>.stat:nth-child(2) .stat-icon{animation-delay:.18s}
+.stats>.stat:nth-child(3)::before,.stats>.stat:nth-child(3) .stat-icon{animation-delay:.26s}
+.stats>.stat:nth-child(4)::before,.stats>.stat:nth-child(4) .stat-icon{animation-delay:.34s}
+.stats>.stat:nth-child(5)::before,.stats>.stat:nth-child(5) .stat-icon{animation-delay:.42s}
+.btn:active:not(:disabled){transform:scale(.97)}
+.fx-off .stat::before,.fx-off .stat-icon{animation:none}
+@media(prefers-reduced-motion:reduce){.stat::before,.stat-icon{animation:none}.btn:active:not(:disabled){transform:none}}
