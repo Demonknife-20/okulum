@@ -188,7 +188,7 @@ const filterSchoolCards = (cards, query) => {
   });
   let visibleCount = 0;
 
-  matches.forEach(([card, matchesQuery], index) => {
+  matches.forEach(([card, matchesQuery]) => {
     if (matchesQuery) {
       visibleCount += 1;
       if (card.hidden) {

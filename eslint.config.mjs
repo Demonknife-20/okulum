@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'data/**', 'test/e2e/**'] },
+  { ignores: ['public/topography/**', 'dist/**', 'node_modules/**', 'data/**', 'test/e2e/**'] },
   js.configs.recommended,
   {
     files: ['public/**/*.js'],
