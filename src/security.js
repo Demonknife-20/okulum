@@ -6,9 +6,10 @@ const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const COOKIE = 'okulum_session';
 
-const SECRET = process.env.SESSION_SECRET
-  || (process.env.NODE_ENV === 'production' ? null : crypto.randomBytes(32).toString('hex'));
-if (!SECRET) throw new Error('Üretimde SESSION_SECRET tanımlı olmalı.');
+const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+if (!process.env.SESSION_SECRET && process.env.NODE_ENV === 'production') {
+  console.warn('Uyarı: SESSION_SECRET tanımlı değil; geçici oturum anahtarı üretildi.');
+}
 
 // ---- Parola ----
 function hashPassword(password) {

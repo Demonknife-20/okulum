@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { q, tx, currentTenantSchema } = require('./db');
+const { q, tx, currentTenantSchema, hasDatabase } = require('./db');
 const { syncTenantSchool, forEachTenant } = require('./tenancy');
 const sec = require('./security');
 const guardian = require('./guardian');
@@ -70,6 +70,22 @@ function pairs(value) {
   return out;
 }
 const publicUser = u => ({ id: u.id, username: u.username, name: u.name, role: u.role, studentNo: u.student_no ?? null });
+function gradeFromClassName(name) {
+  const match = String(name || '').match(/(?:^|\D)(1[0-2]|[1-9])(?:\D|$)/);
+  return match ? Number(match[1]) : null;
+}
+async function resolveStudentClassId(client, body) {
+  if (body.classId) return requireId(body.classId, 'sınıf');
+  const className = str(body.className, 20);
+  if (!className) return null;
+  const existing = await client.query('select id from classes where lower(name) = lower($1) limit 1', [className]);
+  if (existing.rows[0]) return existing.rows[0].id;
+  const { rows: [createdClass] } = await client.query(
+    'insert into classes (name) values ($1) on conflict (name) do update set name = excluded.name returning id',
+    [className],
+  );
+  return createdClass?.id || null;
+}
 function clientIp(req) {
   if (process.env.TRUST_PROXY) {
     const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
@@ -225,6 +241,7 @@ on('GET', '/api/setup', async () => {
 }, { auth: false });
 
 on('POST', '/api/setup', async ({ req, body, res }) => {
+  if (!hasDatabase) fail(503, 'Veritabanı bağlantısı yapılandırılmamış. Okul kurulumu için PostgreSQL (DATABASE_URL) gereklidir.');
   guardIp(AUTH_MIN, `setup:${clientIp(req)}`);
   guardIp(AUTH_DAY, `setupD:${clientIp(req)}`, 'Kurulum için fazla deneme. Yarın tekrar dene.');
   const schoolName = str(body.schoolName, 120), schoolCity = str(body.schoolCity, 80);
@@ -263,6 +280,7 @@ on('POST', '/api/setup', async ({ req, body, res }) => {
 }, { auth: false });
 
 on('POST', '/api/login', async ({ req, res, body }) => {
+  if (!hasDatabase) fail(503, 'Veritabanı bağlantısı yapılandırılmamış. Giriş yapabilmek için PostgreSQL (DATABASE_URL) gereklidir.');
   const username = str(body.username, 40).toLowerCase();
   const pass = typeof body.password === 'string' ? body.password : '';
   const ipKey = `ip:${clientIp(req)}`, userKey = `user:${username}`;
@@ -309,6 +327,7 @@ on('POST', '/api/login', async ({ req, res, body }) => {
 }, { auth: false });
 
 on('POST', '/api/login/change-password', async ({ req, res, body }) => {
+  if (!hasDatabase) fail(503, 'Veritabanı bağlantısı yapılandırılmamış. Bu işlem için PostgreSQL (DATABASE_URL) gereklidir.');
   const username = str(body.username, 40).toLowerCase();
   const pass = typeof body.password === 'string' ? body.password : '';
   const ipKey = `ip:${clientIp(req)}`, userKey = `user:${username}`;
@@ -513,10 +532,12 @@ on('POST', '/api/users', async ({ body, user }) => {
     const { rowCount: parentTaken } = await q('select 1 from users where username = $1', [parentUsername]);
     if (parentTaken) fail(409, `${parentUsername} kullanıcı adı zaten kullanılıyor; öğrenci için başka bir kullanıcı adı seçin.`);
   }
-  const classId = role === 'student' && body.classId ? requireId(body.classId, 'sınıf') : null;
+  const requestedClassId = role === 'student' && body.classId ? requireId(body.classId, 'sınıf') : null;
+  const requestedClassName = role === 'student' && !requestedClassId ? str(body.className, 20) : '';
   const teaching = role === 'teacher' ? pairs(body.teaching) : [];
   const childIds = role === 'parent' ? await studentIdsOf(body.childIds, false) : [];
   const passHash = sec.hashPassword(pass);
+  let assignedClassId = requestedClassId;
   const result = await tx(async client => {
     const { rows: [u] } = await client.query(`insert into users (username, password_hash, name, role, student_no, email)
       values ($1, $2, $3, $4, $5, $6) returning id, username, name, role, student_no`, [username, passHash, name, role, studentNo, email]);
@@ -526,12 +547,15 @@ on('POST', '/api/users', async ({ body, user }) => {
         [parentUsername, passHash, guardian.guardianNameFor(name)]);
       await client.query('insert into parent_links (parent_id, student_id) values ($1, $2)', [pu.id, u.id]);
     }
-    if (classId) await client.query('insert into enrollments (student_id, class_id) values ($1, $2)', [u.id, classId]);
+    if (role === 'student') {
+      assignedClassId = await resolveStudentClassId(client, { classId: requestedClassId, className: requestedClassName });
+      if (assignedClassId) await client.query('insert into enrollments (student_id, class_id) values ($1, $2)', [u.id, assignedClassId]);
+    }
     for (const p of teaching) await client.query('insert into teaching (teacher_id, class_id, subject_id) values ($1, $2, $3)', [u.id, p.classId, p.subjectId]);
     for (const childId of childIds) await client.query('insert into parent_links (parent_id, student_id) values ($1, $2)', [u.id, childId]);
     return u;
   });
-  await audit(user, 'user_created', result.name, { role, username, className: classId ? 'atandı' : null, teachingPairs: role === 'teacher' ? teaching.length : undefined, guardian: parentUsername ?? undefined });
+  await audit(user, 'user_created', result.name, { role, username, className: assignedClassId ? 'atandı' : null, teachingPairs: role === 'teacher' ? teaching.length : undefined, guardian: parentUsername ?? undefined });
   return created({ user: { ...result, studentNo: result.student_no ?? null }, guardian: parentUsername ? { username: parentUsername, password: 'öğrenci ile aynı' } : null });
 }, { roles: PRINCIPAL });
 
@@ -550,9 +574,10 @@ on('PATCH', '/api/users/:id', async ({ params, body, user }) => {
   await tx(async client => {
     await client.query('update users set name = $2, student_no = $3 where id = $1', [id, name, studentNo]);
     if (emailValue !== undefined) await client.query('update users set email = $2 where id = $1', [id, emailValue]);
-    if (target.role === 'student' && body.classId !== undefined) {
+    if (target.role === 'student' && (body.classId !== undefined || body.className !== undefined)) {
       await client.query('delete from enrollments where student_id = $1', [id]);
-      if (body.classId) await client.query('insert into enrollments (student_id, class_id) values ($1, $2)', [id, requireId(body.classId, 'sınıf')]);
+      const nextClassId = await resolveStudentClassId(client, body);
+      if (nextClassId) await client.query('insert into enrollments (student_id, class_id) values ($1, $2)', [id, nextClassId]);
     }
     if (target.role === 'parent' && body.childIds !== undefined) {
       const childIds = await studentIdsOf(body.childIds, true);
@@ -564,7 +589,7 @@ on('PATCH', '/api/users/:id', async ({ params, body, user }) => {
       for (const p of pairs(body.teaching)) await client.query('insert into teaching (teacher_id, class_id, subject_id) values ($1, $2, $3)', [id, p.classId, p.subjectId]);
     }
   });
-  await audit(user, 'user_updated', name, { classChanged: body.classId !== undefined, teachingPairs: target.role === 'teacher' && body.teaching !== undefined ? pairs(body.teaching).length : undefined });
+  await audit(user, 'user_updated', name, { classChanged: body.classId !== undefined || body.className !== undefined, teachingPairs: target.role === 'teacher' && body.teaching !== undefined ? pairs(body.teaching).length : undefined });
   return ok({ updated: true });
 }, { roles: PRINCIPAL });
 
@@ -1211,11 +1236,199 @@ on('DELETE', '/api/lab/reports/:id', async ({ params, user }) => {
   return ok({ removed: true });
 });
 
-on('GET', '/api/lab/progress', async ({ user }) => {
-  if (user.role !== 'student') fail(403, 'İlerleme yalnızca öğrenci hesabında gösterilir.');
-  const { rows } = await q('select experiment, completed_count from lab_progress where student_id = $1', [user.id]);
-  return ok(labreport.summarizeProgress(rows));
+on('GET', '/api/lab/progress', async ({ user, query }) => {
+  if (user.role === 'student') {
+    const { rows } = await q('select experiment, completed_count from lab_progress where student_id = $1', [user.id]);
+    return ok(labreport.summarizeProgress(rows));
+  }
+  if (user.role === 'parent') {
+    const studentId = query.get('studentId');
+    if (studentId) {
+      const id = requireId(studentId, 'öğrenci');
+      await linkedStudent(user, id);
+      const { rows } = await q('select experiment, completed_count from lab_progress where student_id = $1', [id]);
+      return ok(labreport.summarizeProgress(rows));
+    }
+    const { rows: children } = await q(`select u.id, u.name, u.student_no as "studentNo", c.name as "className"
+      from parent_links pl join users u on u.id = pl.student_id
+      left join enrollments e on e.student_id = u.id left join classes c on c.id = e.class_id
+      where pl.parent_id = $1 order by u.name`, [user.id]);
+    const ids = children.map(c => c.id);
+    const progRows = ids.length ? (await q('select student_id, experiment, completed_count from lab_progress where student_id = any($1::uuid[])', [ids])).rows : [];
+    const byStudent = new Map();
+    for (const r of progRows) {
+      if (!byStudent.has(r.student_id)) byStudent.set(r.student_id, []);
+      byStudent.get(r.student_id).push(r);
+    }
+    return ok({
+      children: children.map(c => ({ ...c, ...labreport.summarizeProgress(byStudent.get(c.id) || []) })),
+    });
+  }
+  if (user.role === 'teacher' || user.role === 'principal') {
+    const classId = query.get('classId') ? requireId(query.get('classId'), 'sınıf') : null;
+    if (user.role === 'teacher' && classId && !(await teachesClass(user, classId))) {
+      fail(403, 'Bu sınıfın ilerleme bilgisine erişimin yok.');
+    }
+    const params = [];
+    const where = [];
+    if (user.role === 'teacher') {
+      params.push(user.id);
+      where.push(`e.class_id in (select t.class_id from teaching t where t.teacher_id = $${params.length})`);
+    }
+    if (classId) {
+      params.push(classId);
+      where.push(`e.class_id = $${params.length}`);
+    }
+    const sqlWhere = where.length ? `and ${where.join(' and ')}` : '';
+    const { rows: students } = await q(`select u.id as "studentId", u.name, u.student_no as "studentNo",
+        c.id as "classId", c.name as "className"
+      from users u left join enrollments e on e.student_id = u.id left join classes c on c.id = e.class_id
+      where u.role = 'student' ${sqlWhere}
+      order by c.name nulls last, u.name`, params);
+    const ids = students.map(s => s.studentId);
+    const progRows = ids.length ? (await q('select student_id, experiment, completed_count from lab_progress where student_id = any($1::uuid[])', [ids])).rows : [];
+    const byStudent = new Map();
+    for (const r of progRows) {
+      if (!byStudent.has(r.student_id)) byStudent.set(r.student_id, []);
+      byStudent.get(r.student_id).push(r);
+    }
+    return ok({
+      students: students.map(s => ({ ...s, ...labreport.summarizeProgress(byStudent.get(s.studentId) || []) })),
+    });
+  }
+  fail(403, 'Bu ilerleme bilgisine erişim yetkiniz yok.');
 });
+
+// İngilizce laboratuvarı ilerlemesi: öğrenci kaydeder; öğretmen, müdür ve veli görüntüler
+on('GET', '/api/english/progress', async ({ user, query }) => {
+  if (user.role === 'student') {
+    const { rows: [cls] } = await q('select c.name as "className" from enrollments e join classes c on c.id = e.class_id where e.student_id = $1', [user.id]);
+    const { rows: [row] } = await q('select grade_level as "gradeLevel", xp, streak, last_active as "last", completed_lessons as "completedLessons", units, updated_at as "updatedAt" from english_progress where student_id = $1', [user.id]);
+    const className = cls?.className || null;
+    return ok({
+      className,
+      gradeLevel: row?.gradeLevel || gradeFromClassName(className),
+      xp: row?.xp || 0,
+      streak: row?.streak || 0,
+      last: row?.last || '',
+      completedLessons: row?.completedLessons || 0,
+      units: row?.units && typeof row.units === 'object' ? row.units : {},
+      updatedAt: row?.updatedAt || null,
+    });
+  }
+  if (user.role === 'parent') {
+    const studentId = query.get('studentId') ? requireId(query.get('studentId'), 'öğrenci') : null;
+    if (studentId) await linkedStudent(user, studentId);
+    const params = [user.id];
+    const extra = studentId ? (params.push(studentId), ' and u.id = $2') : '';
+    const { rows } = await q(`select u.id as "studentId", u.name, u.student_no as "studentNo",
+        c.id as "classId", c.name as "className",
+        ep.grade_level as "gradeLevel", coalesce(ep.xp, 0) as xp, coalesce(ep.streak, 0) as streak,
+        ep.last_active as "lastActive", coalesce(ep.completed_lessons, 0) as "completedLessons",
+        coalesce(ep.units, '{}'::jsonb) as units, ep.updated_at as "updatedAt"
+      from parent_links pl
+      join users u on u.id = pl.student_id
+      left join enrollments e on e.student_id = u.id
+      left join classes c on c.id = e.class_id
+      left join english_progress ep on ep.student_id = u.id
+      where pl.parent_id = $1${extra}
+      order by u.name`, params);
+    return ok({
+      children: rows.map(r => ({
+        ...r,
+        gradeLevel: r.gradeLevel || gradeFromClassName(r.className),
+        units: r.units && typeof r.units === 'object' ? r.units : {},
+      })),
+    });
+  }
+  if (user.role === 'teacher' || user.role === 'principal') {
+    const classId = query.get('classId') ? requireId(query.get('classId'), 'sınıf') : null;
+    if (user.role === 'teacher' && classId && !(await teachesClass(user, classId))) {
+      fail(403, 'Bu sınıfın İngilizce ilerlemesine erişimin yok.');
+    }
+    const params = [];
+    const where = [];
+    if (user.role === 'teacher') {
+      params.push(user.id);
+      where.push(`e.class_id in (select t.class_id from teaching t where t.teacher_id = $${params.length})`);
+    }
+    if (classId) {
+      params.push(classId);
+      where.push(`e.class_id = $${params.length}`);
+    }
+    const sqlWhere = where.length ? `and ${where.join(' and ')}` : '';
+    const { rows } = await q(`select u.id as "studentId", u.name, u.student_no as "studentNo",
+        c.id as "classId", c.name as "className",
+        ep.grade_level as "gradeLevel", coalesce(ep.xp, 0) as xp, coalesce(ep.streak, 0) as streak,
+        ep.last_active as "lastActive", coalesce(ep.completed_lessons, 0) as "completedLessons",
+        coalesce(ep.units, '{}'::jsonb) as units, ep.updated_at as "updatedAt"
+      from users u
+      left join enrollments e on e.student_id = u.id
+      left join classes c on c.id = e.class_id
+      left join english_progress ep on ep.student_id = u.id
+      where u.role = 'student' ${sqlWhere}
+      order by c.name nulls last, u.name`, params);
+    return ok({
+      students: rows.map(r => ({
+        ...r,
+        gradeLevel: r.gradeLevel || gradeFromClassName(r.className),
+        units: r.units && typeof r.units === 'object' ? r.units : {},
+      })),
+    });
+  }
+  fail(403, 'Bu ilerleme bilgisine erişim yetkiniz yok.');
+});
+
+on('POST', '/api/english/progress', async ({ body, user }) => {
+  const unitId = str(body.unitId, 40);
+  if (!/^[a-z0-9_-]{2,40}$/i.test(unitId)) fail(400, 'Geçersiz ünite kodu.');
+  const unitTitle = str(body.unitTitle, 80) || unitId;
+  const total = Number.isInteger(body.total) ? body.total : 12;
+  const correct = Number.isInteger(body.correct) ? body.correct : 0;
+  if (total < 1 || total > 50 || correct < 0 || correct > total) fail(400, 'Geçersiz ders sonucu.');
+  const rawGrade = body.gradeLevel !== undefined && body.gradeLevel !== null ? Number(body.gradeLevel) : null;
+  if (rawGrade !== null && (!Number.isInteger(rawGrade) || rawGrade < 1 || rawGrade > 12)) fail(400, 'Geçersiz sınıf düzeyi.');
+  if (!hasDatabase) return ok({ mock: true });
+
+  const accuracy = Math.round((correct / total) * 100);
+  const gain = correct * 10 + (accuracy >= 80 ? 5 : 0);
+  const today = todayIso();
+  const yesterday = istanbulDate(new Date(Date.now() - 86400000));
+
+  const saved = await tx(async client => {
+    const { rows: [cls] } = await client.query('select c.name as "className" from enrollments e join classes c on c.id = e.class_id where e.student_id = $1', [user.id]);
+    const gradeLevel = rawGrade || gradeFromClassName(cls?.className) || null;
+    const { rows: [existing] } = await client.query('select xp, streak, last_active, completed_lessons, units from english_progress where student_id = $1 for update', [user.id]);
+    const prevStreak = existing?.streak || 0;
+    const lastActive = existing?.last_active || '';
+    const nextStreak = lastActive === today ? prevStreak : (lastActive === yesterday ? prevStreak + 1 : 1);
+    const units = existing?.units && typeof existing.units === 'object' ? { ...existing.units } : {};
+    const prevUnit = units[unitId] || { done: 0, best: 0 };
+    units[unitId] = {
+      done: (Number(prevUnit.done) || 0) + 1,
+      best: Math.max(Number(prevUnit.best) || 0, accuracy),
+      grade: gradeLevel || prevUnit.grade || null,
+      title: unitTitle,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextXp = (existing?.xp || 0) + gain;
+    const nextCompleted = (existing?.completed_lessons || 0) + 1;
+    await client.query(`insert into english_progress (student_id, grade_level, xp, streak, last_active, completed_lessons, units, updated_at)
+      values ($1, $2, $3, $4, $5::date, $6, $7::jsonb, now())
+      on conflict (student_id) do update set
+        grade_level = coalesce(excluded.grade_level, english_progress.grade_level),
+        xp = excluded.xp,
+        streak = excluded.streak,
+        last_active = excluded.last_active,
+        completed_lessons = excluded.completed_lessons,
+        units = excluded.units,
+        updated_at = now()`, [user.id, gradeLevel, nextXp, nextStreak, today, nextCompleted, JSON.stringify(units)]);
+    await client.query(`insert into lab_progress (student_id, experiment, completed_count) values ($1, 'ingilizce', 1)
+      on conflict (student_id, experiment) do update set completed_count = lab_progress.completed_count + 1, last_at = now()`, [user.id]);
+    return { xp: nextXp, streak: nextStreak, last: today, completedLessons: nextCompleted, gradeLevel, units, gain, accuracy };
+  });
+  return ok(saved);
+}, { roles: STUDENT });
 
 on('GET', '/api/notifications', async ({ user }) => ok(await notificationsFor(user)));
 
@@ -2218,10 +2431,23 @@ on('GET', '/api/parent/children/:id', async ({ params, user }) => {
     left join quiz_attempts at on at.quiz_id = qz.id and at.student_id = $1
     where qz.published and qz.class_id = (select e.class_id from enrollments e where e.student_id = $1)
     order by qz.closes_at desc limit 50`, [studentId]);
+  const { rows: [ep] } = await q(`select grade_level as "gradeLevel", xp, streak, last_active as "lastActive",
+    completed_lessons as "completedLessons", units, updated_at as "updatedAt" from english_progress where student_id = $1`, [studentId]);
+  const { rows: lpRows } = await q('select experiment, completed_count from lab_progress where student_id = $1', [studentId]);
   return ok({
     child, assignments, quizzes,
     attendance: await attendanceSummaryFor(studentId),
     grades: await gradeSummaryFor(studentId),
+    englishProgress: {
+      gradeLevel: ep?.gradeLevel || gradeFromClassName(child?.className),
+      xp: ep?.xp || 0,
+      streak: ep?.streak || 0,
+      lastActive: ep?.lastActive || '',
+      completedLessons: ep?.completedLessons || 0,
+      units: ep?.units && typeof ep.units === 'object' ? ep.units : {},
+      updatedAt: ep?.updatedAt || null,
+    },
+    labProgress: labreport.summarizeProgress(lpRows),
   });
 }, { roles: ['parent'] });
 

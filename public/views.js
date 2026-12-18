@@ -209,7 +209,10 @@ async function pageClasses() {
       <section class="panel">
         <header class="panel-head">
           <div><h2>${esc(rows[0].className)}</h2><small class="muted">${esc(subjects)} · ${students.length} öğrenci</small></div>
-          <a class="btn ghost sm" href="#/attendance?classId=${esc(id)}">Yoklama al</a>
+          <div class="head-actions">
+            <a class="btn ghost sm" href="#/ingilizce?classId=${esc(id)}">İngilizce ilerlemesi</a>
+            <a class="btn ghost sm" href="#/attendance?classId=${esc(id)}">Yoklama al</a>
+          </div>
         </header>
         ${students.length ? `<div class="table-wrap"><table class="table">
             <thead><tr><th>Okul no</th><th>Ad soyad</th><th>Devam</th></tr></thead>
@@ -792,7 +795,21 @@ const checkedPairs = form => [...form.querySelectorAll('input[name=pair]:checked
 function userForm(user = null, students = []) {
   const editing = Boolean(user);
   const role = user?.role || 'teacher';
+  const hasClasses = state.classes.length > 0;
   const classOptions = state.classes.map(c => `<option value="${esc(c.id)}" ${user?.classId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  const studentClassField = hasClasses
+    ? `<label class="field"><span>Sınıf</span>
+        <select name="classId" data-change="studentClassPick">
+          <option value="">Sınıf seçin…</option>
+          ${classOptions}
+          <option value="__new__">+ Yeni sınıf oluştur…</option>
+        </select>
+        <small class="muted">Öğrencinin İngilizce konuları sınıfına göre otomatik açılır.</small>
+      </label>`
+    : `<label class="field" data-new-class><span>Sınıf (ör. 6/A)</span>
+        <input name="className" maxlength="20" placeholder="Örn. 6/A">
+        <small class="muted">Sınıf otomatik oluşturulur; İngilizce konuları buna göre açılır.</small>
+      </label>`;
   return `<form class="stack" data-form="${editing ? 'edit-user' : 'new-user'}" ${editing ? `data-id="${esc(user.id)}" data-role="${esc(role)}"` : ''}>
     <div class="grid-2">
       ${editing
@@ -805,9 +822,12 @@ function userForm(user = null, students = []) {
       <label class="field"><span>Kullanıcı adı</span><input name="username" required minlength="3" maxlength="32" autocomplete="off"></label>
       <label class="field"><span>İlk şifre</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"><small>En az 8 karakter; harf ve rakam.</small></label>
     </div>`}
-    <div class="grid-2" data-for="student" ${role === 'student' ? '' : 'hidden'}>
-      <label class="field"><span>Okul numarası</span><input name="studentNo" maxlength="20" value="${esc(user?.studentNo || '')}"></label>
-      <label class="field"><span>Sınıf</span><select name="classId"><option value="">Seçilmedi</option>${classOptions}</select></label>
+    <div class="stack" data-for="student" ${role === 'student' ? '' : 'hidden'}>
+      <div class="grid-2">
+        <label class="field"><span>Okul numarası</span><input name="studentNo" maxlength="20" value="${esc(user?.studentNo || '')}"></label>
+        ${studentClassField}
+      </div>
+      ${hasClasses ? `<label class="field" data-new-class hidden><span>Yeni sınıf adı (ör. 6/A)</span><input name="className" maxlength="20" placeholder="Örn. 6/A"><small class="muted">Yeni sınıf otomatik oluşturulup öğrenciye atanır.</small></label>` : ''}
     </div>
     <div data-for="teacher" ${role === 'teacher' ? '' : 'hidden'}>
       <span class="field-label">Verdiği sınıf ve dersler</span>
@@ -837,13 +857,32 @@ ACTIONS['edit-user'] = async el => {
   openModal('Hesabı düzenle', userForm(user, users));
 };
 CHANGES.roleToggle = el => $$('[data-for]').forEach(node => { node.hidden = node.dataset.for !== el.value; });
+CHANGES.studentClassPick = el => {
+  const form = el.closest('form');
+  const box = form?.querySelector('[data-new-class]');
+  if (!box) return;
+  box.hidden = el.value !== '__new__';
+  if (!box.hidden) box.querySelector('input[name="className"]')?.focus();
+};
+
+function readStudentClass(form) {
+  const classId = val(form, 'classId');
+  const className = val(form, 'className').trim();
+  if (classId && classId !== '__new__') return { classId, createdNew: false };
+  if (className) return { classId: null, className, createdNew: true };
+  throw new Error('Öğrenci için bir sınıf seçin veya yeni sınıf adı yazın (ör. 6/A).');
+}
 
 FORMS['new-user'] = async form => {
   const role = val(form, 'role');
   const body = { role, name: val(form, 'name'), username: val(form, 'username'), password: val(form, 'password'), email: val(form, 'email').trim() };
+  let createdNewClass = false;
   if (role === 'student') {
     body.studentNo = val(form, 'studentNo');
-    body.classId = val(form, 'classId') || null;
+    const cls = readStudentClass(form);
+    body.classId = cls.classId;
+    if (cls.className) body.className = cls.className;
+    createdNewClass = cls.createdNew;
   } else if (role === 'parent') {
     body.childIds = checkedChildren(form);
   } else {
@@ -856,14 +895,19 @@ FORMS['new-user'] = async form => {
   } else {
     toast('Hesap oluşturuldu');
   }
-  refresh();
+  if (createdNewClass) await refreshMe();
+  else refresh();
 };
 
 FORMS['edit-user'] = async form => {
   const body = { name: val(form, 'name'), email: val(form, 'email').trim() };
+  let createdNewClass = false;
   if (form.dataset.role === 'student') {
     body.studentNo = val(form, 'studentNo');
-    body.classId = val(form, 'classId');
+    const cls = readStudentClass(form);
+    body.classId = cls.classId;
+    if (cls.className) body.className = cls.className;
+    createdNewClass = cls.createdNew;
   } else if (form.dataset.role === 'parent') {
     body.childIds = checkedChildren(form);
   } else {
@@ -872,7 +916,8 @@ FORMS['edit-user'] = async form => {
   await api(`/users/${form.dataset.id}`, { method: 'PATCH', body });
   closeModal();
   toast('Hesap güncellendi');
-  refresh();
+  if (createdNewClass) await refreshMe();
+  else refresh();
 };
 
 ACTIONS['reset-password'] = el => openModal('Şifre sıfırla', `
@@ -2178,6 +2223,15 @@ async function pageCocuklar(params) {
     <td><strong>${esc(z.title)}</strong><small class="cell-note">${esc(z.subjectName)}</small></td>
     <td>${z.submittedAt ? `${z.score} / ${z.maxScore}` : '—'}</td>
     <td>${z.submittedAt ? badge('Tamamlandı', 'ok') : isPast(z.closesAt) ? badge('Girilmedi', 'danger') : badge('Açık', 'warn')}</td></tr>`).join('');
+  const en = data.englishProgress || { xp: 0, streak: 0, completedLessons: 0, units: {} };
+  const lab = data.labProgress || { total: 0, items: [] };
+  const enUnitList = Object.entries(en.units || {});
+  const enUnitsHtml = enUnitList.length
+    ? `<div class="en-unit-badges">${enUnitList.map(([, u]) => {
+        const best = Number(u.best) || 0;
+        return badge(`${u.title || 'Ünite'} · %${best} (${u.done || 0} ders)`, best >= 80 ? 'ok' : best >= 50 ? 'warn' : 'neutral');
+      }).join('')}</div>`
+    : '<p class="muted small">Henüz İngilizce ünitesi tamamlanmadı.</p>';
   return { html: `
     ${head(data.child.name, `${data.child.className || 'Sınıfsız'} · ${data.child.studentNo || ''}`,
       `${switcher}<a class="btn ghost" href="#/messages">${icon('chat')}<span>Öğretmene yaz</span></a><a class="btn ghost" href="#/karne?id=${esc(childId)}">Karne</a>`)}
@@ -2190,6 +2244,15 @@ async function pageCocuklar(params) {
       ${panel('Derslere göre not', '', `<div class="pad">${barRows(grades, { emptyText: 'Henüz not yok' })}</div>`)}
       ${panel('Derslere göre devam', '', `<div class="pad">${barRows(attendance, { emptyText: 'Henüz yoklama yok' })}</div>`)}
     </div>
+    ${panel('İngilizce ve Laboratuvar İlerlemesi', `${en.xp || 0} XP · ${en.completedLessons || 0} İngilizce dersi · ${lab.total || 0} laboratuvar`, `<div class="pad stack">
+      <div class="en-child-summary">
+        <span><strong>Düzey:</strong> ${en.gradeLevel ? `${en.gradeLevel}. Sınıf` : 'Belirtilmedi'}</span>
+        <span><strong>Seri:</strong> ${en.streak || 0} gün</span>
+        ${en.lastActive ? `<span><strong>Son çalışma:</strong> ${esc(fmtDate(en.lastActive, { time: false }))}</span>` : ''}
+        <a class="btn ghost sm" href="#/ingilizce">Ayrıntılı ilerleme</a>
+      </div>
+      ${enUnitsHtml}
+    </div>`)}
     ${panel('Davranış ve gözlemler', `${behavior.total > 0 ? '+' : ''}${behavior.total} puan`, `<div class="pad stack">
       <div class="badge-row">${behavior.badges.map(b => `<span class="badge-pill">${esc(b)}</span>`).join('') || '<span class="muted small">Henüz rozet yok</span>'}</div>
       ${sharedNotes.length ? `<ul class="report-notes">${sharedNotes.map(n => `<li><small class="muted">${esc(fmtDate(n.createdAt))} · ${esc(n.teacherName || '')}</small><p>${esc(n.body)}</p></li>`).join('')}</ul>` : '<p class="muted small">Veliyle paylaşılan gözlem notu yok.</p>'}

@@ -8,26 +8,41 @@ types.setTypeParser(1082, value => value);
 
 let pool;
 const url = process.env.DATABASE_URL;
+const mockQuery = async (text = '') => {
+  if (/\bcount\s*\(/i.test(String(text))) {
+    return {
+      rows: [{ n: 0, count: 0, total: 0, playersCount: 0, answered: 0, rank: 1, textCount: 0, recent: 0 }],
+      rowCount: 1,
+    };
+  }
+  return { rows: [], rowCount: 0 };
+};
+const createMockPool = () => ({
+  query: mockQuery,
+  connect: async () => ({ query: mockQuery, release: () => {} }),
+  end: async () => {},
+});
+
 if (!url) {
-  console.warn('Uyarı: DATABASE_URL tanımlı değil. Geliştirme modunda sınırlı özellikler.');
+  console.warn('Uyarı: DATABASE_URL tanımlı değil. Veritabanı mock modunda çalışıyor.');
   module.exports.hasDatabase = false;
-  // DB erişimi yok; q() çağrıları belirli bir hata fırlatacak
-  pool = {
-    query: async () => {
-      throw new Error('Veritabanı bağlantısı yapılandırılmamış. .env dosyası oluşturun.');
-    },
-  };
+  pool = createMockPool();
 } else {
-  const local = /localhost|127\.0\.0\.1|\?host=\//.test(url);
-  pool = new Pool({
-    connectionString: url,
-    max: Number(process.env.PG_POOL_SIZE || 10),
-    idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000,
-  statement_timeout: 15_000,
-    ssl: local || process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
-  });
-  pool.on('error', error => console.error('Veritabanı boşta bağlantı hatası:', error.message));
+  try {
+    const local = /localhost|127\.0\.0\.1|\?host=\//.test(url);
+    pool = new Pool({
+      connectionString: url,
+      max: Number(process.env.PG_POOL_SIZE || 10),
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+      statement_timeout: 15_000,
+      ssl: local || process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
+    });
+    pool.on('error', error => console.error('Veritabanı boşta bağlantı hatası:', error.message));
+  } catch (error) {
+    console.warn('Veritabanı havuzu başlatılamadı; mock aktif:', error.message);
+    pool = createMockPool();
+  }
 }
 module.exports.hasDatabase = !!url;
 

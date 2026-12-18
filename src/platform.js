@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { pool, migrateTenantSchema } = require('./db');
+const { pool, migrateTenantSchema, hasDatabase } = require('./db');
 const sec = require('./security');
 const { schemaForSlug, validSlug, schoolUrl } = require('./tenancy');
 const { createLimiter } = require('./security');
@@ -11,7 +11,8 @@ const NAME = /^[a-z0-9._-]{3,32}$/;
 
 const str = (value, max) => String(value ?? '').trim().slice(0, max);
 const secureFlag = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-const sign = value => crypto.createHmac('sha256', process.env.SESSION_SECRET).update(value).digest('base64url');
+const PLATFORM_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const sign = value => crypto.createHmac('sha256', PLATFORM_SECRET).update(value).digest('base64url');
 
 // Ensure status column exists on platform.schools (migration for existing deployments)
 async function ensureSchoolsStatusColumn() {
@@ -81,6 +82,9 @@ function json(res, status, body, headers = {}) {
 
 async function handlePlatformApi({ req, res, url, body }) {
   if (url.pathname === '/api/platform/login' && req.method === 'POST') {
+    if (!hasDatabase) {
+      return json(res, 503, { error: 'Veritabanı yapılandırılmamış. Platform yönetimi için DATABASE_URL gereklidir.' });
+    }
     const username = str(body.username, 32).toLowerCase();
     const password = typeof body.password === 'string' ? body.password : '';
     const key = `${req.socket.remoteAddress || 'unknown'}:${username}`;

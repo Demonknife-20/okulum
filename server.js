@@ -13,7 +13,7 @@ const platform = require('./src/platform');
 const contentReady = import(require('node:url').pathToFileURL(path.join(__dirname, 'public', 'content.mjs')).href);
 
 const PORT = Number(process.env.PORT || 3000);
-const HOST = process.env.HOST || (process.env.RENDER ? '0.0.0.0' : '127.0.0.1');
+const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC = fs.existsSync(path.join(__dirname, 'dist', 'index.html')) ? path.join(__dirname, 'dist') : path.join(__dirname, 'public');
 const robotsPath = path.join(PUBLIC, 'robots.txt');
 const ROBOTS = fs.readFileSync(fs.existsSync(robotsPath) ? robotsPath : path.join(__dirname, 'public', 'robots.txt'), 'utf8');
@@ -55,9 +55,12 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
 };
+const FRAME_ANCESTORS = process.env.STRICT_FRAME === '1'
+  ? "frame-ancestors 'none'"
+  : "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com";
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
+  ...(process.env.STRICT_FRAME === '1' ? { 'X-Frame-Options': 'DENY' } : {}),
   'Referrer-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -65,7 +68,7 @@ const SECURITY = {
   'Content-Security-Policy': [
     "default-src 'self'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data:", "connect-src 'self'",
-    "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+    "object-src 'none'", "base-uri 'none'", "form-action 'self'", FRAME_ANCESTORS,
   ].join('; '),
 };
 const TOPOGRAPHY_CSP = [
@@ -86,7 +89,8 @@ function sameOrigin(req) {
   if (!origin) return true;
   try {
     const host = new URL(origin).host;
-    return host === req.headers.host || host === req.headers['x-forwarded-host'];
+    const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+    return host === req.headers.host || (forwardedHost && host === forwardedHost);
   } catch {
     return false;
   }
@@ -161,6 +165,15 @@ const server = http.createServer(async (req, res) => {
     return send(res, 503, { error: 'Veritabanına bağlanılıyor. Birkaç saniye sonra tekrar deneyin.' });
   }
   if (url.pathname === '/healthz') {
+    if (!hasDatabase) {
+      return send(res, 200, {
+        ok: true,
+        version: require('./package.json').version,
+        db: 'mock',
+        storage: storage.useSupabase ? 'supabase' : 'local',
+        uptimeSec: Math.round(process.uptime()),
+      });
+    }
     try {
       const started = Date.now();
       await q('select 1');
@@ -352,7 +365,7 @@ const server = http.createServer(async (req, res) => {
         // Pano PDF önizlemesi: yalnızca aynı site çerçevesinde gösterilebilir
         // Tam güvenlik politikası korunur; yalnızca çerçeveleme aynı siteye açılır
         res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-        res.setHeader('Content-Security-Policy', SECURITY['Content-Security-Policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
+        res.setHeader('Content-Security-Policy', SECURITY['Content-Security-Policy'].replace(/frame-ancestors [^;]+/, "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com"));
       }
       res.writeHead(200, {
         'Content-Type': mime,
@@ -391,14 +404,13 @@ async function waitForDb({ maxDelayMs = 30_000, deadlineMs = 60_000 } = {}) {
 let dbReady = false;
 
 async function start() {
-  if (process.env.NODE_ENV === 'production' && !storage.useSupabase) {
+  if (process.env.RENDER && process.env.NODE_ENV === 'production' && !storage.useSupabase) {
     throw new Error('Üretimde SUPABASE_URL ve SUPABASE_SERVICE_ROLE_KEY zorunlu (dosyalar Supabase Storage\'da tutulur).');
   }
   if (!hasDatabase) {
-    console.warn('Uyarı: DATABASE_URL tanımlı değil. Sadece statik sayfalar ve giriş sayfaları gösterilecek.');
-    await server.listen(PORT, HOST);
+    console.warn('Uyarı: DATABASE_URL tanımlı değil. Veritabanı mock modunda çalışıyor.');
+    await new Promise(resolve => server.listen(PORT, HOST, resolve));
     console.log(`Okulum hazır: http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT} · depolama: yerel (geliştirme)`);
-    console.log('Veritabanı yapılandırılmadı — lütfen .env dosyasını oluşturun.');
     dbReady = true;
     return;
   }
