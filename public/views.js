@@ -1,3 +1,4 @@
+import { pageEnglish } from './english.js';
 import { renderMarkdown } from './markdown.js';
 import { enablePush, disablePush, isSubscribed } from './push.js';
 import { mountGraph } from './graph.js';
@@ -6274,6 +6275,7 @@ ACTIONS['ggb-del'] = async el => {
 
 // ---------- Yönlendirme tablosu ----------
 const PAGES = {
+  ingilizce: pageEnglish,
   overview: pageOverview, classes: pageClasses, assignments: pageAssignments, attendance: pageAttendance,
   messages: pageMessages, people: pagePeople, school: pageSchool, audit: pageAudit,
   yardim: async () => ({ html: helpHtml() }),
