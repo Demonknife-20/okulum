@@ -30,12 +30,12 @@ const head = (title, subtitle = '', actions = '') => `
     </div>
     ${actions ? `<div class="head-actions">${actions}</div>` : ''}
   </header>`;
-const stat = (label, value, note, ic, kind = '') => `
-  <article class="stat ${kind}">
+const stat = (label, value, note, ic, kind = '', href = '') => `
+  <${href ? `a href="${href}"` : 'article'} class="stat ${kind}${href ? ' stat-link' : ''}">
     <div class="stat-top"><span>${esc(label)}</span><span class="stat-icon">${icon(ic)}</span></div>
     <strong class="stat-value">${esc(value)}</strong>
     <small>${esc(note)}</small>
-  </article>`;
+  </${href ? 'a' : 'article'}>`;
 const panel = (title, meta, body) => `
   <section class="panel">
     <header class="panel-head"><h2>${esc(title)}</h2>${meta ? `<span class="muted">${esc(meta)}</span>` : ''}</header>
@@ -51,6 +51,10 @@ const meter = (present, total) => {
   return `<span class="meter"><span class="bar"><i data-w="${v}"></i></span><b>%${v}</b></span>`;
 };
 const quick = items => `<div class="quick">${items.map(([href, label, ic]) => `<a class="quick-link" href="${href}">${icon(ic)}<span>${esc(label)}</span></a>`).join('')}</div>`;
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
+};
 const firstName = name => String(name || '').split(' ')[0];
 const isPast = iso => Boolean(iso) && new Date(iso) < new Date();
 const uniqueBy = (list, key) => [...new Map(list.map(item => [item[key], item])).values()];
@@ -116,7 +120,7 @@ function setupChecklist(s) {
   ];
   if (steps.every(([, done]) => done)) return '';
   const doneCount = steps.filter(([, done]) => done).length;
-  return panel('Başlangıç listesi', `${doneCount} / ${steps.length} tamamlandı`, `<ul class="checklist">${steps.map(([label, done, page]) => `
+  return panel('Başlangıç listesi', `${doneCount} / ${steps.length} tamamlandı`, `<div class="pad"><div class="bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(doneCount / steps.length * 100)}"><i data-w="${Math.round(doneCount / steps.length * 100)}"></i></div></div><ul class="checklist">${steps.map(([label, done, page]) => `
       <li class="${done ? 'done' : ''}">
         <span class="check-mark" aria-hidden="true">${done ? '✓' : ''}</span>
         <a href="#/${page}">${esc(label)}</a>
@@ -132,13 +136,13 @@ async function pageOverview() {
   if (data.role === 'principal') {
     const s = data.stats, rate = pct(s.attPresent, s.attTotal);
     return { html: `
-      ${head(`Merhaba, ${firstName(me.name)}`, subtitle, `<button class="btn primary" type="button" data-action="new-user">${icon('plus')}<span>Yeni hesap</span></button>`)}
+      ${head(`${greeting()}, ${firstName(me.name)}`, subtitle, `<button class="btn primary" type="button" data-action="new-user">${icon('plus')}<span>Yeni hesap</span></button>`)}
       <div class="stats">
-        ${stat('Öğretmen', s.teachers, 'Kadrodaki öğretmen', 'users')}
-        ${stat('Öğrenci', s.students, 'Kayıtlı öğrenci', 'users')}
-        ${stat('Sınıf', s.classes, `${s.subjects} ders tanımlı`, 'grid')}
-        ${stat('Notlanacak', s.ungraded, 'Değerlendirme bekleyen teslim', 'file', s.ungraded ? 'attention' : '')}
-        ${stat('Devam · 30 gün', rate === null ? '—' : `%${rate}`, rate === null ? 'Henüz yoklama yok' : `${s.attPresent} / ${s.attTotal} kayıt`, 'check')}
+        ${stat('Öğretmen', s.teachers, 'Kadrodaki öğretmen', 'users', '', '#/people')}
+        ${stat('Öğrenci', s.students, 'Kayıtlı öğrenci', 'users', '', '#/people')}
+        ${stat('Sınıf', s.classes, `${s.subjects} ders tanımlı`, 'grid', '', '#/school')}
+        ${stat('Notlanacak', s.ungraded, 'Değerlendirme bekleyen teslim', 'file', s.ungraded ? 'attention' : '', '#/assignments')}
+        ${stat('Devam · 30 gün', rate === null ? '—' : `%${rate}`, rate === null ? 'Henüz yoklama yok' : `${s.attPresent} / ${s.attTotal} kayıt`, 'check', '', '#/attendance')}
       </div>
       ${setupChecklist(s)}
       <div class="two-col">
@@ -158,14 +162,14 @@ async function pageOverview() {
           </li>`).join('')}</ul>`
       : empty('Sınıf ataman yok', 'Müdür sana sınıf ve ders atadığında burada görünecek.');
     return { html: `
-      ${head(`Merhaba, ${firstName(me.name)}`, subtitle, `
+      ${head(`${greeting()}, ${firstName(me.name)}`, subtitle, `
         <a class="btn ghost" href="#/attendance">${icon('check')}<span>Yoklama al</span></a>
         <button class="btn primary" type="button" data-action="new-assignment" ${state.teaching.length ? '' : 'disabled'}>${icon('plus')}<span>Ödev oluştur</span></button>`)}
       <div class="stats">
-        ${stat('Sınıf', s.classes, 'Verdiğin dersler', 'grid')}
-        ${stat('Ödev', s.assignments, 'Sana ait ödevler', 'file')}
-        ${stat('Notlanacak', s.ungraded, 'Teslim bekleyen', 'file', s.ungraded ? 'attention' : '')}
-        ${stat('Devam · 30 gün', rate === null ? '—' : `%${rate}`, rate === null ? 'Henüz yoklama yok' : `${s.attPresent} / ${s.attTotal} kayıt`, 'check')}
+        ${stat('Sınıf', s.classes, 'Verdiğin dersler', 'grid', '', '#/classes')}
+        ${stat('Ödev', s.assignments, 'Sana ait ödevler', 'file', '', '#/assignments')}
+        ${stat('Notlanacak', s.ungraded, 'Teslim bekleyen', 'file', s.ungraded ? 'attention' : '', '#/assignments')}
+        ${stat('Devam · 30 gün', rate === null ? '—' : `%${rate}`, rate === null ? 'Henüz yoklama yok' : `${s.attPresent} / ${s.attTotal} kayıt`, 'check', '', '#/attendance')}
       </div>
       <div class="two-col">
         ${panel('Yaklaşan teslimler', '', assignmentList(data.upcoming, 'staff'))}
@@ -176,11 +180,11 @@ async function pageOverview() {
 
   const s = data.stats, rate = pct(s.attPresent, s.attTotal);
   return { html: `
-    ${head(`Merhaba, ${firstName(me.name)}`, data.className ? `${data.className} sınıfı` : 'Henüz bir sınıfa atanmadın')}
+    ${head(`${greeting()}, ${firstName(me.name)}`, data.className ? `${data.className} sınıfı` : 'Henüz bir sınıfa atanmadın')}
     <div class="stats">
       ${stat('Sınıf', data.className || '—', 'Kayıtlı sınıfın', 'grid')}
-      ${stat('Bekleyen ödev', s.pending, 'Teslim etmen gereken', 'file', s.pending ? 'attention' : '')}
-      ${stat('Devam · 30 gün', rate === null ? '—' : `%${rate}`, rate === null ? 'Henüz yoklama yok' : `${s.attPresent} / ${s.attTotal} ders`, 'check')}
+      ${stat('Bekleyen ödev', s.pending, 'Teslim etmen gereken', 'file', s.pending ? 'attention' : '', '#/assignments')}
+      ${stat('Devam · 30 gün', rate === null ? '—' : `%${rate}`, rate === null ? 'Henüz yoklama yok' : `${s.attPresent} / ${s.attTotal} ders`, 'check', '', '#/attendance')}
     </div>
     <div class="two-col">
       ${panel('Yaklaşan ödevler', '', assignmentList(data.upcoming, 'student'))}

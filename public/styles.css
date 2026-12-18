@@ -3631,3 +3631,8 @@ input:focus,select:focus,textarea:focus{
 .btn:active:not(:disabled){transform:scale(.97)}
 .fx-off .stat::before,.fx-off .stat-icon{animation:none}
 @media(prefers-reduced-motion:reduce){.stat::before,.stat-icon{animation:none}.btn:active:not(:disabled){transform:none}}
+
+/* Tıklanabilir istatistik kartları */
+a.stat-link{display:block;color:inherit;text-decoration:none;cursor:pointer}
+a.stat-link:hover .stat-value{filter:brightness(1.08)}
+a.stat-link:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:3px}
