@@ -67,7 +67,7 @@ const SECURITY = {
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Content-Security-Policy': [
     "default-src 'self'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data:", "connect-src 'self'",
+    "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data:", "media-src 'self' blob: data:", "connect-src 'self'",
     "object-src 'none'", "base-uri 'none'", "form-action 'self'", FRAME_ANCESTORS,
   ].join('; '),
 };

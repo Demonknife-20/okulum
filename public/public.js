@@ -1,5 +1,5 @@
 // Giriş yapmamış ziyaretçinin gördüğü sayfalar: ana sayfa, iki ayrı giriş, kurulum ve kılavuz.
-import { api, val, esc, fmtDate, notFoundHtml, toast } from './core.js';
+import { api, val, esc, fmtDate, notFoundHtml, toast, icon } from './core.js';
 import { FORMS } from './views.js';
 import { helpHtml } from './help.js';
 import { playUnlockTransition } from './interactions.js';
@@ -8,7 +8,11 @@ const setupRequired = async () => (await api('/setup')).setupRequired;
 
 const announcementsSection = list => !list.length ? '' : `
   <section class="announce">
-    <div class="announce-head"><h2>Okuldan duyurular</h2><p class="muted">Müdürün okul panosunda paylaştığı son notlar</p></div>
+    <div class="announce-head">
+      <p class="eyebrow">Güncel akış</p>
+      <h2>Okuldan duyurular</h2>
+      <p class="muted">Müdürün okul panosunda paylaştığı son notlar</p>
+    </div>
     <div class="announce-grid">${list.map(a => `
       <article class="announce-card pin-${esc(a.color)}">
         ${a.title ? `<h3>${esc(a.title)}</h3>` : ''}
@@ -26,11 +30,18 @@ const homeView = (announcements = [], schools = []) => {
   const schoolPath = (firstSchool?.url || '').replace(/\/+$/, '');
   const schoolDirectory = schools.length > 1 ? `
     <section class="school-directory" id="school-directory">
-      <div class="announce-head"><h2>Okulunuzu seçin</h2><p class="muted">Devam etmek için okulunuza ait giriş sayfasını açın.</p></div>
+      <div class="announce-head">
+        <p class="eyebrow">Okul dizini</p>
+        <h2>Okulunuzu seçin</h2>
+        <p class="muted">Devam etmek için okulunuza ait giriş sayfasını açın.</p>
+      </div>
       <label class="field school-search"><span>Okul ara</span><input type="search" data-school-search autocomplete="off" placeholder="Okul adı veya şehir yazın" aria-label="Okul adı veya şehre göre okul ara"></label>
       <div class="announce-grid" data-school-list>${schools.map(school => `
         <a class="role-card school-link" data-school-entry data-search="${esc(`${school.name} ${school.city}`.toLocaleLowerCase('tr-TR'))}" href="${esc(school.url || `/${encodeURIComponent(school.slug)}/`)}">
-          <span class="role-tag green">${esc(school.city || 'Okulum')}</span>
+          <div class="role-card-top">
+            <span class="role-tag green">${esc(school.city || 'Okulum')}</span>
+            <span class="role-card-ico" aria-hidden="true">${icon('school')}</span>
+          </div>
           <h3>${esc(school.name)}</h3>
           <p>Okul giriş sayfasına git <span aria-hidden="true">→</span></p>
           <code>${esc(school.url || `/${encodeURIComponent(school.slug)}/`)}</code>
@@ -40,41 +51,101 @@ const homeView = (announcements = [], schools = []) => {
   return { html: `
   <section class="hero">
     <div class="hero-copy">
-      <p class="kicker">Okul yönetim sistemi</p>
-      <h1>Dersler, ödevler, yoklama ve mesajlar tek yerde.</h1>
-      <p class="lead">Müdür okulu ve sınıfları yönetir. Öğretmenler ödev, yoklama ve notlarla ilgilenir. Öğrenciler ödevlerini teslim eder, notlarını ve devamlarını görür.</p>
+      <p class="kicker">Okul yönetim ve öğrenme sistemi</p>
+      <h1>Dersler, ödevler, yoklama ve laboratuvarlar tek yerde.</h1>
+      <p class="lead">Müdür okulu ve sınıfları düzenler. Öğretmenler ödev, yoklama ve sınavları yönetir. Öğrenciler ödevlerini teslim eder; 3D Kimya ve sesli AI dil stüdyosuyla pratik yapar.</p>
       <div class="hero-actions">
         ${schools.length > 1
-          ? '<button class="btn primary lg" type="button" data-action="school-directory">Okulunu seç</button>'
+          ? '<button class="btn primary lg" type="button" data-action="school-directory">Okulunu seç</button><a class="btn ghost lg" href="#/yardim">Kullanım kılavuzu</a>'
           : `<a class="btn primary lg" href="${schoolPath}#/mudur-girisi">Müdür girişi</a><a class="btn ghost lg" href="${schoolPath}#/giris">Öğretmen / Öğrenci girişi</a>`}
       </div>
-      <p class="muted small">${schools.length > 1 ? 'Giriş yapmak için aşağıdan okulunuzu seçin.' : schools.length ? 'Okul hesabınızla giriş yapın.' : `Okul henüz kurulmadıysa <a href="${schoolPath}#/kurulum">kurulum sayfasını açın</a>.`} ${schools.length > 1 ? '' : `Nasıl kullanılacağını <a href="${schoolPath}#/yardim">kullanım kılavuzunda</a> bulabilirsiniz.`}</p>
+      <p class="muted small hero-footnote">${schools.length > 1 ? 'Giriş yapmak için aşağıdan okulunuzu seçin.' : schools.length ? 'Okul hesabınızla giriş yapın.' : `Okul henüz kurulmadıysa <a href="${schoolPath}#/kurulum">kurulum sayfasını açın</a>.`} ${schools.length > 1 ? '' : `Nasıl kullanılacağını <a href="${schoolPath}#/yardim">kullanım kılavuzunda</a> bulabilirsiniz.`}</p>
     </div>
-    <div class="hero-cards">
+    <div class="hero-cards" aria-label="Rol alanları">
       <article class="role-card">
-        <span class="role-tag coral">Müdür</span>
+        <div class="role-card-top">
+          <span class="role-tag coral">Müdür</span>
+          <span class="role-card-ico" aria-hidden="true">${icon('school')}</span>
+        </div>
         <h3>Okulu yönetin</h3>
-        <p>Sınıf ve ders tanımlayın, hesap açın, öğretmen atamalarını yapın, denetim kaydını izleyin.</p>
+        <p>Sınıf ve ders tanımlayın, hesap açın, öğretmen atamalarını yapın ve denetim kaydını izleyin.</p>
       </article>
       <article class="role-card">
-        <span class="role-tag green">Öğretmen</span>
+        <div class="role-card-top">
+          <span class="role-tag green">Öğretmen</span>
+          <span class="role-card-ico" aria-hidden="true">${icon('quiz')}</span>
+        </div>
         <h3>Dersinizi takip edin</h3>
-        <p>Ödev verin, teslimleri notlandırın, yoklama alın, devamsızlık uyarılarını görün.</p>
+        <p>Ödev verin, sınav ve canlı yarışma başlatın, yoklama alın ve sınıf panosunda paylaşın.</p>
       </article>
       <article class="role-card">
-        <span class="role-tag blue">Öğrenci</span>
-        <h3>Ödevlerinizi teslim edin</h3>
-        <p>Ödevlerinizi yükleyin, notlarınızı ve devamınızı izleyin, öğretmenlerinize yazın.</p>
+        <div class="role-card-top">
+          <span class="role-tag blue">Öğrenci</span>
+          <span class="role-card-ico" aria-hidden="true">${icon('spark')}</span>
+        </div>
+        <h3>Öğrenin ve teslim edin</h3>
+        <p>Ödev yükleyin, sınav çözün, 8 etkileşimli laboratuvarda deney yapın ve notlarınızı izleyin.</p>
+      </article>
+      <article class="role-card">
+        <div class="role-card-top">
+          <span class="role-tag amber">Veli</span>
+          <span class="role-card-ico" aria-hidden="true">${icon('user')}</span>
+        </div>
+        <h3>Gelişimi izleyin</h3>
+        <p>Çocuğunuzun devamsızlık, not ortalaması, ödev ve dil laboratuvarı ilerlemesini görün.</p>
       </article>
     </div>
   </section>
+
+  <section class="cap-bento" aria-label="Temel yetenekler">
+    <div class="cap-head">
+      <p class="eyebrow">Neler içerir?</p>
+      <h2>Okul işleyişi ve uygulamalı dersler bir arada</h2>
+    </div>
+    <div class="cap-grid">
+      <article class="cap-card cap-wide">
+        <span class="cap-num">01</span>
+        <h3>Ödev, yoklama, sınav ve karne takibi</h3>
+        <p>Dosyalı ödev teslimi, otomatik puanlanan çoktan seçmeli ve açık uçlu sınavlar, 30 günlük devam grafikleri, ders programı, takvim ve KVKK uyumlu veri ayrımı.</p>
+        <div class="cap-meta">
+          <span>Rol bazlı yetki</span>
+          <span>Otomatik devam uyarısı</span>
+          <span>PDF karne ve rapor</span>
+        </div>
+      </article>
+      <article class="cap-card">
+        <span class="cap-num">02</span>
+        <h3>8 etkileşimli laboratuvar</h3>
+        <p>3D Kimya deney tezgâhı, Matematik fonksiyon çizici, Fizik mekanik simülasyonları, Biyoloji mikroskopu, Python terminali ve Türkiye Topoğrafya.</p>
+      </article>
+      <article class="cap-card">
+        <span class="cap-num">03</span>
+        <h3>55 dil ve sesli AI partner</h3>
+        <p>Sınıf düzeyine göre üniteler, hatalı soruları tekrar kuyruğuna alma, telaffuz eşleştirme ve sesli yapay zekâ konuşma stüdyosu.</p>
+      </article>
+      <article class="cap-card cap-wide">
+        <span class="cap-num">04</span>
+        <h3>Canlı yarışma, sınıf panoları ve güvenli iletişim</h3>
+        <p>Sınıf içi canlı bilgi yarışmaları, Padlet düzeninde duvar/akış panoları, pansiyon izin defteri ve öğretmen-veli-öğrenci mesajlaşması tek kabukta çalışır.</p>
+        <div class="cap-meta">
+          <span>Canlı pin yarışması</span>
+          <span>Yorum moderasyonu</span>
+          <span>Çift doğrulamalı güvenlik</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
   <section class="steps">
-    <h2>Nasıl başlanır?</h2>
+    <div class="steps-head">
+      <p class="eyebrow">Kurulum akışı</p>
+      <h2>Nasıl başlanır?</h2>
+    </div>
     <ol class="step-list">
-      <li><strong>Okulu kurun.</strong> Müdür, okul bilgisi ve kendi hesabıyla başlar.</li>
-      <li><strong>Sınıf ve dersleri ekleyin.</strong> Okul sayfasından tanımlanır.</li>
-      <li><strong>Hesapları açın.</strong> Öğretmenlere sınıf ve ders, öğrencilere sınıf ve okul numarası verilir.</li>
-      <li><strong>Herkes kendi girişinden girer.</strong> Müdürler "Müdür girişi", diğerleri "Öğretmen / Öğrenci girişi" ile girer.</li>
+      <li><strong>Okulu kurun.</strong> Müdür, okul bilgisi ve kendi hesabıyla tek adımda başlar.</li>
+      <li><strong>Sınıf ve dersleri ekleyin.</strong> Okul sayfasından sınıflar, dersler ve atamalar tanımlanır.</li>
+      <li><strong>Hesapları açın.</strong> Öğretmenlere dersler, öğrencilere sınıf ve okul no, velilere öğrenci bağlantısı verilir.</li>
+      <li><strong>Kendi girişinizle bağlanın.</strong> Müdürler "Müdür girişi", diğer kullanıcılar "Öğretmen / Öğrenci girişi" ile girer.</li>
     </ol>
   </section>${schoolDirectory}${announcementsSection(announcements)}` };
 };
@@ -88,7 +159,7 @@ const loginView = portal => {
         <h1>Giriş yap</h1>
         <p class="muted">${principal
           ? 'Bu sayfa yalnızca müdür hesapları içindir.'
-          : 'Öğretmen ve öğrenci hesaplarınızla bu sayfadan girin.'}</p>
+          : 'Öğretmen, öğrenci ve veli hesaplarınızla bu sayfadan girin.'}</p>
         <form class="stack" data-form="login" data-portal="${portal}">
           <label class="field"><span>Kullanıcı adı</span><input name="username" autocomplete="username" required maxlength="40" autofocus></label>
           <label class="field"><span>Şifre</span><input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
@@ -97,16 +168,17 @@ const loginView = portal => {
         </form>
         <p class="login-links"><button class="btn ghost sm" type="button" data-action="forgot-open">Şifremi unuttum</button></p>
         <p class="small muted switch-line">${principal
-          ? 'Öğretmen veya öğrenciyseniz <a href="#/giris">Öğretmen / Öğrenci girişi</a>ni kullanın.'
+          ? 'Öğretmen, öğrenci veya veliyseniz <a href="#/giris">Öğretmen / Öğrenci girişi</a>ni kullanın.'
           : 'Müdürseniz <a href="#/mudur-girisi">Müdür girişi</a>ni kullanın.'}</p>
         <p class="small muted">Hesabınız yoksa okul müdüründen isteyin. Nasıl kullanılacağını <a href="#/yardim">kılavuzdan</a> öğrenebilirsiniz.</p>
       </div>
       <aside class="auth-aside">
+        <p class="eyebrow">${principal ? 'Yönetim alanı' : 'Okul çalışma alanı'}</p>
         <h2>${principal ? 'Müdür olarak yapabilecekleriniz' : 'Hesabınızla yapabilecekleriniz'}</h2>
         <ul>
           ${principal
-            ? '<li>Sınıf ve ders tanımlama</li><li>Öğretmen, öğrenci ve müdür hesabı açma</li><li>Şifre sıfırlama ve hesap yönetimi</li><li>Denetim kaydını izleme</li>'
-            : '<li>Ödev görme, dosya teslim etme</li><li>Not ve geri bildirim görme</li><li>Yoklama ve devam takibi</li><li>Yetkili kişilerle mesajlaşma</li>'}
+            ? '<li>Sınıf ve ders tanımlama</li><li>Öğretmen, öğrenci ve veli hesabı açma</li><li>Şifre sıfırlama ve CSV ile toplu aktarım</li><li>Okul analizleri ve denetim kaydını izleme</li>'
+            : '<li>Ödev görme ve dosya teslim etme</li><li>Sınav, canlı yarışma ve not takibi</li><li>8 etkileşimli laboratuvar ve AI dil stüdyosu</li><li>Yetkili öğretmen ve velilerle mesajlaşma</li>'}
         </ul>
       </aside>
     </section>` };

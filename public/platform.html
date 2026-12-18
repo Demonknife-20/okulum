@@ -6,6 +6,9 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Platform yönetimi · Okulum</title>
   <link rel="icon" href="/icon-192.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/platform.js"></script>
 </head>
@@ -60,7 +63,7 @@
         </section>
         <section class="panel platform-card">
           <div class="toolbar"><div><h2>Kayıtlı okullar</h2><p class="muted">Her okula kendi adresinden erişilir.</p></div></div>
-          <div class="table-scroll"><table class="table"><thead><tr><th>Okul</th><th>Şehir</th><th>Yıl</th><th>Durum</th><th>Adres</th><th style="width:60px"></th></tr></thead><tbody id="schoolRows"></tbody></table></div>
+          <div class="table-scroll"><table class="table"><thead><tr><th>Okul</th><th>Şehir</th><th>Yıl</th><th>Durum</th><th>Adres</th><th class="col-actions"></th></tr></thead><tbody id="schoolRows"></tbody></table></div>
         </section>
       </div>
       <p class="platform-notice" id="configNotice" hidden>Platform yöneticisi hesabı henüz ayarlanmamış. Render ortam değişkenlerinde PLATFORM_ADMIN_USERNAME ve PLATFORM_ADMIN_PASSWORD tanımlanmalı.</p>

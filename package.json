@@ -17,6 +17,7 @@
     "test:chem3d": "node test/chem3d-smoke/runner.mjs"
   },
   "dependencies": {
+    "@google/genai": "^3.11.1",
     "dejavu-fonts-ttf": "^2.37.3",
     "esbuild": "^0.25.12",
     "nodemailer": "^10.1.0",

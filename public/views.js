@@ -13,6 +13,7 @@ import { inclinedSeries, freeFall, freeFallSeries, collision1D, pendulum as pend
 import { evaluatePolynomial, polynomialRoots, quadraticRoots, quadraticSteps, solveLinearSystem, triangleFromSides, describeNumbers, percentChange, compoundGrowth, primeFactors, gcdLcm, combinatorics } from './math-tools.js';
 import { helpHtml } from './help.js';
 import { initChem3d, CHEM3D_MATERIALS } from './chem3d.js';
+import { tabSwitch } from './motion.js';
 import { state, api, apiUrl, $, $$, esc, ROLE, icon, fmtDate, todayIso, pct, initials, tone, readFile, toast, openModal, closeModal, confirmDialog, refreshMe, refresh, val, setBusy, setQuery, parseHash, paintWidths, refreshBadges } from './core.js';
 
 export const ACTIONS = {}, FORMS = {}, CHANGES = {}, INPUTS = {};
@@ -150,7 +151,7 @@ async function pageOverview() {
         ${panel('Son ödevler', `${data.recent.length} kayıt`, assignmentList(data.recent, 'staff'))}
         ${alertsPanel}
       </div>
-      ${panel('Hızlı erişim', '', quick([['#/people', 'Kişiler', 'users'], ['#/school', 'Okul ve sınıflar', 'school'], ['#/messages', 'Mesajlar', 'chat']]))}` };
+      ${panel('Hızlı erişim', '', quick([['#/people', 'Kişiler', 'users'], ['#/school', 'Okul ve sınıflar', 'school'], ['#/analiz', 'Analiz', 'chart'], ['#/qbank', 'Soru Bankası', 'quiz'], ['#/messages', 'Mesajlar', 'chat'], ['#/audit', 'Denetim kaydı', 'file']]))}` };
   }
 
   if (data.role === 'teacher') {
@@ -176,12 +177,15 @@ async function pageOverview() {
         ${panel('Yaklaşan teslimler', '', assignmentList(data.upcoming, 'staff'))}
         ${panel('Sınıflarım', '', classes)}
       </div>
-      ${alertsPanel}` };
+      ${alertsPanel}
+      ${panel('Hızlı erişim', '', quick([['#/classes', 'Sınıflarım', 'grid'], ['#/sinavlar', 'Sınavlar', 'quiz'], ['#/canli', 'Canlı yarışma', 'bolt'], ['#/dil', 'Dil Laboratuvarı', 'globe'], ['#/kimya3d', 'Kimya 3D', 'cube'], ['#/panolar', 'Panolar', 'board']]))}` };
   }
 
   const s = data.stats, rate = pct(s.attPresent, s.attTotal);
   return { html: `
-    ${head(`${greeting()}, ${firstName(me.name)}`, data.className ? `${data.className} sınıfı` : 'Henüz bir sınıfa atanmadın')}
+    ${head(`${greeting()}, ${firstName(me.name)}`, data.className ? `${data.className} sınıfı` : 'Henüz bir sınıfa atanmadın', `
+      <a class="btn ghost" href="#/assignments">${icon('file')}<span>Ödevlerim</span></a>
+      <a class="btn primary" href="#/dil">${icon('globe')}<span>Dil Laboratuvarı</span></a>`)}
     <div class="stats">
       ${stat('Sınıf', data.className || '—', 'Kayıtlı sınıfın', 'grid')}
       ${stat('Bekleyen ödev', s.pending, 'Teslim etmen gereken', 'file', s.pending ? 'attention' : '', '#/assignments')}
@@ -191,7 +195,8 @@ async function pageOverview() {
       ${panel('Yaklaşan ödevler', '', assignmentList(data.upcoming, 'student'))}
       ${panel('Son notlar', '', gradeList(data.grades))}
     </div>
-    ${alertsPanel}` };
+    ${alertsPanel}
+    ${panel('Çalışma ve laboratuvarlar', '', quick([['#/sinavlar', 'Sınavlarım', 'quiz'], ['#/dil', 'Dil ve AI Stüdyo', 'globe'], ['#/kimya3d', 'Kimya 3D', 'cube'], ['#/geogebra', 'Matematik Lab', 'chart'], ['#/notlar', 'Notlarım', 'chart'], ['#/asistan', 'Asistan', 'spark']]))}` };
 }
 
 // ---------- Sınıflarım (öğretmen) ----------
@@ -210,7 +215,7 @@ async function pageClasses() {
         <header class="panel-head">
           <div><h2>${esc(rows[0].className)}</h2><small class="muted">${esc(subjects)} · ${students.length} öğrenci</small></div>
           <div class="head-actions">
-            <a class="btn ghost sm" href="#/ingilizce?classId=${esc(id)}">İngilizce ilerlemesi</a>
+            <a class="btn ghost sm" href="#/dil?classId=${esc(id)}">Dil ilerlemesi</a>
             <a class="btn ghost sm" href="#/attendance?classId=${esc(id)}">Yoklama al</a>
           </div>
         </header>
@@ -2200,7 +2205,7 @@ async function pageParentOverview() {
     ${head(`Merhaba, ${firstName(state.me.name)}`, 'Çocuklarınızın ödev, not ve devam durumunu buradan izleyin.')}
     ${children.length ? `<div class="child-grid">${cards}</div>`
       : panel('Çocuklarım', '', empty('Bağlı öğrenci yok', 'Okul müdürünüz hesabınıza çocuğunuzu bağladığında burada görünür.'))}
-    ${panel('Hızlı erişim', '', quick([['#/cocuklar', 'Çocuklarım', 'user'], ['#/messages', 'Mesajlar', 'chat'], ['#/asistan', 'Asistan', 'spark']]))}` };
+    ${panel('Hızlı erişim', '', quick([['#/cocuklar', 'Çocuklarım', 'user'], ['#/messages', 'Mesajlar', 'chat'], ['#/dil', 'Dil Laboratuvarı', 'globe'], ['#/takvim', 'Takvim', 'calendar'], ['#/izin', 'İzin defteri', 'file'], ['#/asistan', 'Asistan', 'spark']]))}` };
 }
 
 async function pageCocuklar(params) {
@@ -2231,7 +2236,7 @@ async function pageCocuklar(params) {
         const best = Number(u.best) || 0;
         return badge(`${u.title || 'Ünite'} · %${best} (${u.done || 0} ders)`, best >= 80 ? 'ok' : best >= 50 ? 'warn' : 'neutral');
       }).join('')}</div>`
-    : '<p class="muted small">Henüz İngilizce ünitesi tamamlanmadı.</p>';
+    : '<p class="muted small">Henüz dil ünitesi tamamlanmadı.</p>';
   return { html: `
     ${head(data.child.name, `${data.child.className || 'Sınıfsız'} · ${data.child.studentNo || ''}`,
       `${switcher}<a class="btn ghost" href="#/messages">${icon('chat')}<span>Öğretmene yaz</span></a><a class="btn ghost" href="#/karne?id=${esc(childId)}">Karne</a>`)}
@@ -2244,12 +2249,12 @@ async function pageCocuklar(params) {
       ${panel('Derslere göre not', '', `<div class="pad">${barRows(grades, { emptyText: 'Henüz not yok' })}</div>`)}
       ${panel('Derslere göre devam', '', `<div class="pad">${barRows(attendance, { emptyText: 'Henüz yoklama yok' })}</div>`)}
     </div>
-    ${panel('İngilizce ve Laboratuvar İlerlemesi', `${en.xp || 0} XP · ${en.completedLessons || 0} İngilizce dersi · ${lab.total || 0} laboratuvar`, `<div class="pad stack">
+    ${panel('Dil ve Laboratuvar İlerlemesi', `${en.xp || 0} XP · ${en.completedLessons || 0} dil dersi · ${lab.total || 0} laboratuvar`, `<div class="pad stack">
       <div class="en-child-summary">
         <span><strong>Düzey:</strong> ${en.gradeLevel ? `${en.gradeLevel}. Sınıf` : 'Belirtilmedi'}</span>
         <span><strong>Seri:</strong> ${en.streak || 0} gün</span>
         ${en.lastActive ? `<span><strong>Son çalışma:</strong> ${esc(fmtDate(en.lastActive, { time: false }))}</span>` : ''}
-        <a class="btn ghost sm" href="#/ingilizce">Ayrıntılı ilerleme</a>
+        <a class="btn ghost sm" href="#/dil">Ayrıntılı ilerleme</a>
       </div>
       ${enUnitsHtml}
     </div>`)}
@@ -4415,7 +4420,7 @@ function labChartsHtml() {
       <label class="field"><span>Grafik</span>
         <select data-in="chart"><option value="enzim">Enzim etkinliği – sıcaklık (pH 7,4)</option><option value="foto">Fotosentez – ışık yoğunluğu (25 °C, 400 ppm CO₂)</option></select>
       </label>
-      <p class="muted" style="font-size:13px;margin:8px 0 0">Eğri, diğer değişkenler sabitken hızın nasıl değiştiğini gösterir. Tepe noktası optimumdur.</p>
+      <p class="muted lab-hint-note">Eğri, diğer değişkenler sabitken hızın nasıl değiştiğini gösterir. Tepe noktası optimumdur.</p>
     </div>
     <canvas class="lab-canvas" data-canvas="grafik" aria-label="Biyoloji grafiği"></canvas>
   </div>`;
@@ -4471,7 +4476,7 @@ function setupQuadraticSteps() {
 // ---------- Deney raporu kartı (öğrenci) ----------
 function labReportHtml(key, label) {
   return `<div class="lab-report" data-report="${esc(key)}" data-report-label="${esc(label)}">
-    <p class="muted" style="margin:0 0 10px">Ölçüm sonuçlarını bir rapora kaydedin. Kayıtlı raporlarınız ve ilerlemeniz burada görünür.</p>
+    <p class="muted lab-report-intro">Ölçüm sonuçlarını bir rapora kaydedin. Kayıtlı raporlarınız ve ilerlemeniz burada görünür.</p>
     <div class="lab-report-bar">
       <button class="btn primary sm" type="button" data-report-save>Raporu kaydet</button>
       <span class="muted" data-report-progress></span>
@@ -4725,15 +4730,29 @@ function setupEncoding() {
 // ---------- Kimya 3D laboratuvarı ----------
 const CHEM3D_PPE = ['eldiven', 'gozluk', 'onluk'];
 
+const CHEM3D_MACHINES = [
+  { key: 'stirrer', icon: '🌀', name: 'Manyetik Karıştırıcı', desc: 'Çözünmeyi hızlandırır; 2. kademede 85°C ısıtır.' },
+  { key: 'phmeter', icon: '📊', name: 'Dijital pH Metre', desc: 'Asit, baz ve tuzların pH & iletkenliğini ölçer.' },
+  { key: 'centrifuge', icon: '🎡', name: 'Santrifüj (4000 RPM)', desc: 'Çökeltileri ve yağ-su karışımlarını hızla ayırır.' },
+  { key: 'spectro', icon: '🌈', name: 'UV-Vis Spektrofotometre', desc: 'Çözeltilerin tepe dalga boyunu (nm) analiz eder.' },
+  { key: 'distiller', icon: '⚗️', name: 'Damıtma Ünitesi', desc: 'Su ve etanolü kaynama noktasına göre saflaştırır.' },
+  { key: 'extractor', icon: '💨', name: 'Çeker Aspiratör', desc: 'Laboratuvar dumanını ve buharını hızla temizler.' },
+];
+
 function chem3dHtml() {
   const btn = m => `<button class="material-btn" data-mat="${esc(m.key)}" type="button" title="${esc(m.name)}"><span class="m-icon">${m.icon}</span><span class="m-name">${esc(m.name)}</span></button>`;
   const shelf = CHEM3D_MATERIALS.filter(m => !CHEM3D_PPE.includes(m.key)).map(btn).join('');
   const ppe = CHEM3D_MATERIALS.filter(m => CHEM3D_PPE.includes(m.key)).map(btn).join('');
+  const machines = CHEM3D_MACHINES.map(m => `<button class="c3d-machine-btn" type="button" data-machine="${esc(m.key)}">
+    <span class="c3d-m-ico" aria-hidden="true">${m.icon}</span>
+    <span class="c3d-m-copy"><strong>${esc(m.name)}</strong><small>${esc(m.desc)}</small></span>
+    <span class="c3d-m-state" id="chem3d-m-${esc(m.key)}">Hazır</span>
+  </button>`).join('');
   return `<div class="c3d">
     <header class="c3d-top">
       <div class="c3d-title">
         <span class="c3d-dot" aria-hidden="true"></span>
-        <div><strong>Kimya 3D Laboratuvarı</strong><small>Birinci şahıs · deney masası</small></div>
+        <div><strong>Kimya 3D Laboratuvarı</strong><small>Birinci şahıs · deney masası ve analiz cihazları</small></div>
       </div>
       <div class="c3d-pills" aria-live="off">
         <span class="c3d-pill">🌡️ <span>En sıcak</span> <b id="chem3d-temp">20°C</b></span>
@@ -4749,15 +4768,16 @@ function chem3dHtml() {
     </header>
     <div class="chem3d-msg c3d-banner" id="chem3d-msg" role="status" aria-live="polite">Bir malzeme seçin ya da sahnede bir şeye tıklayın.</div>
     <section class="c3d-help" id="chem3d-helpbox" hidden>
-      <div><h4>Gezinme</h4><p><kbd>W A S D</kbd> veya ok tuşları, ekrandaki ▲ ◀ ▼ ▶ düğmeleri. Sağ tuşla sürükleyerek bakın.</p></div>
-      <div><h4>Etkileşim</h4><p>Tıkla: al, dök, tart, ısıt. <kbd>Q</kbd> elindekini bırakır.</p></div>
-      <div><h4>Güvenlik</h4><p>Önce <b>gözlük, eldiven ve önlük</b> giyin (Ekipman sekmesi ya da sağ duvardaki askı). Asidin üstüne su dökmeyin: asidi suya ekleyin.</p></div>
-      <div><h4>Isınma</h4><p>Ocağa <b>üç ayaklıyı</b> kurun, tüpü amyant telinin üstüne koyun. Su 100 °C'de kaynar ve buharlaşır.</p></div>
+      <div><h4>Gezinme</h4><p><kbd>W A S D</kbd> veya ok tuşları, ekrandaki ▲ ◀ ▼ ▶ düğmeleri veya sağdaki kamera odak butonları.</p></div>
+      <div><h4>Etkileşim</h4><p>Tıkla: al, dök, tart, ısıt, cihaza yükle. <kbd>Q</kbd> elindekini bırakır.</p></div>
+      <div><h4>Makineler</h4><p>Elinizde tüp varken <b>Karıştırıcı</b>, <b>pH Metre</b>, <b>Santrifüj</b>, <b>Spektrofotometre</b>, <b>Damıtma</b> veya <b>Evye</b>'ye tıklayın.</p></div>
+      <div><h4>Güvenlik</h4><p>Önce <b>gözlük, eldiven ve önlük</b> giyin. Asidi suya ekleyin; su 100 °C'de kaynar.</p></div>
     </section>
     <div class="c3d-body">
       <aside class="c3d-side" aria-label="Laboratuvar araçları">
-        <div class="c3d-tabs" role="tablist" aria-label="Panel">
+        <div class="c3d-tabs c3d-tabs--4" role="tablist" aria-label="Panel">
           <button class="c3d-tab" role="tab" type="button" aria-selected="true" data-tab="raf">Raf</button>
+          <button class="c3d-tab" role="tab" type="button" aria-selected="false" data-tab="makineler">Makineler</button>
           <button class="c3d-tab" role="tab" type="button" aria-selected="false" data-tab="ekipman">Ekipman</button>
           <button class="c3d-tab" role="tab" type="button" aria-selected="false" data-tab="durum">Durum</button>
         </div>
@@ -4766,6 +4786,10 @@ function chem3dHtml() {
             <label class="c3d-search"><span class="sr-only">Malzeme ara</span><input type="search" id="chem3d-search" placeholder="Malzeme ara…" autocomplete="off"></label>
             <div class="material-grid" data-grid="raf">${shelf}</div>
             <p class="c3d-note">Malzemeye tıklayın, elinize alın. Sonra tüpe tıklayarak dökün. Tüpte en fazla üç madde olabilir.</p>
+          </section>
+          <section class="c3d-panel" role="tabpanel" data-panel="makineler" hidden>
+            <p class="c3d-note">Cihazları doğrudan sahnede tıklayarak ya da buradan çalıştırabilirsiniz.</p>
+            <div class="c3d-machine-list" id="chem3d-machines">${machines}</div>
           </section>
           <section class="c3d-panel" role="tabpanel" data-panel="ekipman" hidden>
             <p class="c3d-note">Koruyucu ekipmanı buradan ya da sağ duvardaki askıdan giyin. Ocak ve dökme işlemleri için gerekir.</p>
@@ -4788,11 +4812,20 @@ function chem3dHtml() {
         </div>
       </aside>
       <div class="chem3d-wrap">
-        <div class="chem3d-keys" aria-label="Kısayollar">
-          <span class="chip"><kbd>W A S D</kbd> gezin</span>
-          <span class="chip"><kbd>Sürükle</kbd> bak</span>
-          <span class="chip"><kbd>Tıkla</kbd> al / dök</span>
-          <span class="chip"><kbd>Q</kbd> bırak</span>
+        <div class="chem3d-toolbar">
+          <div class="chem3d-keys" aria-label="Kısayollar">
+            <span class="chip"><kbd>W A S D</kbd> gezin</span>
+            <span class="chip"><kbd>Sürükle</kbd> bak</span>
+            <span class="chip"><kbd>Tıkla</kbd> al / dök</span>
+            <span class="chip"><kbd>Q</kbd> bırak</span>
+          </div>
+          <div class="chem3d-views" aria-label="Kamera açıları">
+            <button class="c3d-view-btn" type="button" data-cam="bench">Ana tezgah</button>
+            <button class="c3d-view-btn" type="button" data-cam="machines_r">Santrifüj &amp; Spektro</button>
+            <button class="c3d-view-btn" type="button" data-cam="machines_l">Damıtma &amp; Aspiratör</button>
+            <button class="c3d-view-btn" type="button" data-cam="board">Periyodik tablo</button>
+            <button class="c3d-view-btn" type="button" data-cam="ppe">Güvenlik</button>
+          </div>
         </div>
         <div class="chem3d-stage" id="chem3d-canvas" role="img" aria-label="3D kimya laboratuvarı sahnesi"></div>
       </div>
@@ -4823,6 +4856,15 @@ function setChem3dStatus(s) {
   renderGuide(s.snapshot);
   text('chem3d-flame-2', s.burnerOn ? 'Açık' : 'Kapalı');
   if (s.info) text('chem3d-info-short', s.info.split(' · ').slice(1, 2).join('') || '—');
+  if (s.machines) {
+    const m = s.machines;
+    text('chem3d-m-stirrer', m.stirrerMode === 0 ? 'Kapalı' : m.stirrerMode === 1 ? '600 RPM' : '900 RPM · 85°C');
+    text('chem3d-m-phmeter', m.phValue !== null ? `pH ${m.phValue.toFixed(2)}` : 'Hazır');
+    text('chem3d-m-centrifuge', m.centState === 'spinning' ? `${m.centRpm} RPM` : m.centState === 'done' ? 'Tamamlandı' : 'Hazır');
+    text('chem3d-m-spectro', m.spectroPeak || 'Hazır');
+    text('chem3d-m-distiller', m.distRunning ? `${m.distTemp}°C` : 'Hazır');
+    text('chem3d-m-extractor', m.extractorOn ? 'Açık' : 'Kapalı');
+  }
   const pill = document.querySelector('.c3d-pill--flame');
   if (pill) pill.classList.toggle('on', Boolean(s.burnerOn));
   if (s.message && s.message !== chem3dLastMessage) {
@@ -4839,7 +4881,7 @@ function setChem3dStatus(s) {
   const msg = document.getElementById('chem3d-msg');
   if (msg && s.message) {
     msg.textContent = s.message;
-    msg.className = `chem3d-msg ${s.tone || ''}`;
+    msg.className = `chem3d-msg c3d-banner ${s.tone || ''}`;
   }
   document.querySelectorAll('[data-mat]').forEach(b => b.classList.toggle('active', b.dataset.mat === s.selected));
   document.querySelectorAll('[data-mat]').forEach(b => b.classList.toggle('worn', (s.worn ?? []).includes(b.dataset.mat)));
@@ -4855,7 +4897,7 @@ function mountChem3d() {
     chem3dView = initChem3d('chem3d-canvas', { onStatus: setChem3dStatus });
   } catch (error) {
     const msg = document.getElementById('chem3d-msg');
-    if (msg) { msg.textContent = `3D sahne açılamadı: ${error.message}. Tarayıcınız WebGL desteklemiyor olabilir.`; msg.className = 'chem3d-msg warn'; }
+    if (msg) { msg.textContent = `3D sahne açılamadı: ${error.message}. Tarayıcınız WebGL desteklemiyor olabilir.`; msg.className = 'chem3d-msg c3d-banner warn'; }
   }
 }
 
@@ -4890,8 +4932,8 @@ function setupChem3dFullscreen() {
 
 async function pageKimya3d() {
   return {
-    html: `${head('Kimya 3D Laboratuvarı', 'Malzeme seçin, tüpe tıklayın, brülörle ısıtın ve tepkimeyi üç boyutlu izleyin.', '')}
-      ${panel('3D kimya deneyi', 'Tüpleri ve brülörü sürükleyin; tepkimeler sıcaklığa göre gerçekleşir.', chem3dHtml())}
+    html: `${head('Kimya 3D Laboratuvarı', 'Malzeme seçin, tüpleri makinelerle analiz edin, brülörle ısıtın ve tepkimeleri üç boyutlu izleyin.', '')}
+      ${panel('3D kimya deneyi', 'Tüpleri masaya veya analiz makinelerine yerleştirin; tepkimeler gerçek zamanlı işlenir.', chem3dHtml())}
       ${panel('Deney raporu', 'Deney günlüğünüzü ve ölçümlerinizi rapor olarak kaydedin.', labReportHtml('kimya3d', 'Kimya 3D deneyi'))}`,
     after: () => {
       mountChem3d();
@@ -4905,7 +4947,11 @@ async function pageKimya3d() {
           x.setAttribute('aria-selected', String(on));
           x.classList.toggle('on', on);
         });
-        document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== tab.dataset.tab; });
+        document.querySelectorAll('[data-panel]').forEach(p => {
+          const show = p.dataset.panel === tab.dataset.tab;
+          p.hidden = !show;
+          if (show) tabSwitch(p);
+        });
       };
       tabs.forEach(t => t.addEventListener('click', () => selectTab(t)));
       tabs.forEach((t, i) => t.addEventListener('keydown', e => {
@@ -4930,11 +4976,18 @@ async function pageKimya3d() {
       helpBtn?.addEventListener('click', () => {
         helpBox.hidden = !helpBox.hidden;
         helpBtn.setAttribute('aria-expanded', String(!helpBox.hidden));
+        if (!helpBox.hidden) tabSwitch(helpBox);
       });
-      // Malzeme, ısıtma, sıfırlama
+      // Malzeme, makineler, kamera açıları, ısıtma, sıfırlama
       document.getElementById('chem3d-materials')?.addEventListener('click', e => {
         const btn = e.target.closest('[data-mat]');
-        if (btn) chem3dView?.select(btn.dataset.mat);
+        if (btn) { chem3dView?.select(btn.dataset.mat); return; }
+        const mach = e.target.closest('[data-machine]');
+        if (mach) chem3dView?.useMachine?.(mach.dataset.machine);
+      });
+      document.querySelector('.chem3d-views')?.addEventListener('click', e => {
+        const camBtn = e.target.closest('[data-cam]');
+        if (camBtn) chem3dView?.focusView?.(camBtn.dataset.cam);
       });
       document.getElementById('chem3d-heat')?.addEventListener('click', () => chem3dView?.toggleBurner());
       document.getElementById('chem3d-reset')?.addEventListener('click', () => chem3dView?.reset());
@@ -5037,7 +5090,8 @@ function updateBioEnzyme(box) {
   box.querySelector('[data-out]').innerHTML = `<li>Enzim etkinliği: <b>${r.activity.toFixed(2)}</b> birim</li>
     <li>Sıcaklık etkisi: <b>%${Math.round(r.tempFactor * 100)}</b> · pH etkisi: <b>%${Math.round(r.phFactor * 100)}</b></li>
     <li>Optimum: ${r.optimalTemp} °C, pH ${r.optimalPh}</li>
-    <li><span class="bio-bar"><b style="width:${Math.min(100, Math.max(0, pct))}%"></b></span></li>`;
+    <li><span class="bio-bar"><b data-w="${Math.min(100, Math.max(0, pct))}"></b></span></li>`;
+  paintWidths(box);
 }
 
 function updateBioPhoto(box) {
@@ -5193,7 +5247,7 @@ async function pageBilgisayar() {
       ${panel('Sıralama algoritmaları', 'Sayıları virgülle yazın, algoritma seçin ve adımları izleyin.', `<div class="pad lab-computing" data-comp="siralama">
         <label class="field"><span>Sayılar</span><input data-in="liste" value="5,1,4,2,8" autocomplete="off"></label>
         <label class="field"><span>Algoritma</span><select data-in="algo"><option value="kabarcik">Kabarcık sıralama</option><option value="birlestirme">Birleştirme sıralaması</option><option value="hizli">Hızlı sıralama</option></select></label>
-        <p class="muted" data-res="bilgi" style="font-size:13px;margin:0"></p>
+        <p class="muted lab-hint-note" data-res="bilgi"></p>
         <div class="sort-bars" data-res="cubuklar"></div>
         <div class="sort-controls"><button class="btn ghost sm" type="button" data-action="sort-prev">Geri</button><span data-res="adim">Adım 0</span><button class="btn ghost sm" type="button" data-action="sort-next">İleri</button></div>
         <p class="lab-error" data-res="hata" role="alert"></p>
@@ -6146,7 +6200,7 @@ function labPolyHtml() {
   const f = (name, label, v) => `<label class="field"><span>${label}</span><input type="number" step="any" data-poly="${name}" value="${v}"></label>`;
   return `<div class="lab-grid">
     <div class="lab-controls" data-lab="polinom">
-      <p class="muted" style="margin:0 0 8px">y = a·x³ + b·x² + c·x + d</p>
+      <p class="muted lab-formula">y = a·x³ + b·x² + c·x + d</p>
       ${f('a', 'a (x³)', 1)}${f('b', 'b (x²)', 0)}${f('c', 'c (x)', -4)}${f('d', 'd (sabit)', 0)}
       <label class="field"><span>Aralık: <b data-out="range">±6</b></span><input type="range" min="2" max="20" step="1" value="6" data-poly="range"></label>
       <ul class="lab-results"><li>Gerçek kökler: <b data-res="roots">–</b></li><li>Denklem: <b data-res="eq">–</b></li></ul>
@@ -6198,7 +6252,7 @@ function labMicroscopeHtml() {
         <li>Toplam büyütme: <b data-res="total">–</b></li>
         <li>Görüş alanı: <b data-res="field">–</b> µm</li>
       </ul>
-      <p class="muted" style="font-size:13px;margin:8px 0 0">Yüksek büyütmede hücre çekirdeği daha belirgin görünür. Okuler sabit 10× alınmıştır.</p>
+      <p class="muted lab-hint-note">Yüksek büyütmede hücre çekirdeği daha belirgin görünür. Okuler sabit 10× alınmıştır.</p>
     </div>
     <canvas class="lab-canvas" data-canvas="mikroskop" aria-label="Mikroskop görüntüsü: hücreler"></canvas>
   </div>`;
@@ -6338,7 +6392,7 @@ ACTIONS['ggb-del'] = async el => {
 
 // ---------- Yönlendirme tablosu ----------
 const PAGES = {
-  ingilizce: pageEnglish,
+  dil: pageEnglish, ingilizce: pageEnglish,
   overview: pageOverview, classes: pageClasses, assignments: pageAssignments, attendance: pageAttendance,
   messages: pageMessages, people: pagePeople, school: pageSchool, audit: pageAudit,
   yardim: async () => ({ html: helpHtml() }),

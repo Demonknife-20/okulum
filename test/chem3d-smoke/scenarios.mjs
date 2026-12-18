@@ -72,7 +72,26 @@ api.reset(); RAF.step(16);
 api.select('balon'); hitWith(null); press(); RAF.step(16);
 check('cam balon eklendi', T.SCENE_OBJECTS.some(o => o.userData?.shape === 'flask'));
 
-// 9. Sıfırlama ve uzun simülasyon (hata yakalamak için)
+// 9. Yeni 3D makineler (karıştırıcı, pH metre, santrifüj, spektrofotometre, damıtma, aspiratör)
+api.reset(); RAF.step(16);
+api.select('permanganat'); hitWith(tubeRoot()); press(); RAF.step(16);
+api.useMachine('stirrer'); RAF.step(16);
+check('manyetik karıştırıcı aktif', (last().machines?.stirrerMode ?? 0) > 0, String(last().machines?.stirrerMode));
+api.useMachine('phmeter'); RAF.step(16);
+check('dijital pH metre ölçüm yaptı', typeof last().machines?.phValue === 'number', String(last().machines?.phValue));
+api.useMachine('spectro'); RAF.step(16);
+check('UV-Vis spektrofotometre analiz yaptı', /525 nm/.test(last().machines?.spectroPeak ?? ''), String(last().machines?.spectroPeak));
+api.useMachine('centrifuge');
+for (let i = 0; i < 140; i += 1) RAF.step(33);
+check('santrifüj döndürmeyi tamamladı', last().machines?.centState === 'done', String(last().machines?.centState));
+api.select('su'); hitWith(tubeRoot()); press(); RAF.step(16);
+api.useMachine('distiller'); RAF.step(16);
+check('damıtma ünitesi başlatıldı', last().machines?.distRunning === true, last().message?.slice(0, 60));
+api.useMachine('extractor'); RAF.step(16);
+check('çeker aspiratör çalıştırıldı', last().machines?.extractorOn === true);
+check('kamera odak presetleri çalışıyor', api.focusView('machines_r') === true);
+
+// 10. Sıfırlama ve uzun simülasyon (hata yakalamak için)
 for (let i = 0; i < 300; i += 1) RAF.step(33);
 check('300 kare hatasız', true);
 console.log(failures ? `\n${failures} başarısız` : '\nTüm sahne senaryoları geçti');

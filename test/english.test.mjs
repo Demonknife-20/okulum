@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { GRADES, GRADE_META, UNITS_BY_GRADE, gradeFromClassName, unitsForGrade, findUnitById, buildLesson, speakScore } from '../public/english-curriculum.js';
+import { GRADES, GRADE_META, UNITS_BY_GRADE, gradeFromClassName, unitsForGrade, findUnitById, buildLesson, retryQuestion, speakScore, analyzeSpeech, pickMotivation } from '../public/english-curriculum.js';
+import { LANGUAGES, POPULAR_LANGUAGES, POPULAR_LANG_CODES, getLanguage, unitsForLanguage, findLanguageUnitById } from '../public/languages-data.js';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
@@ -47,19 +48,77 @@ test('all grades 1-12 have complete, non-overlapping English units', () => {
   assert.equal(findUnitById('nonexistent'), null);
 });
 
-test('speakScore evaluates spoken transcripts accurately', () => {
+test('world language catalog includes En Bilinen Diller shortcuts and valid units for all languages', () => {
+  assert.ok(LANGUAGES.length >= 50, `Expected >= 50 languages, got ${LANGUAGES.length}`);
+  assert.equal(POPULAR_LANGUAGES.length, POPULAR_LANG_CODES.length);
+  assert.ok(POPULAR_LANG_CODES.includes('en') && POPULAR_LANG_CODES.includes('de') && POPULAR_LANG_CODES.includes('ja'));
+  const codes = new Set();
+  for (const lang of LANGUAGES) {
+    assert.ok(!codes.has(lang.code), `Duplicate language code: ${lang.code}`);
+    codes.add(lang.code);
+    assert.ok(lang.bcp && lang.name && lang.native && lang.flag, `Metadata missing for ${lang.code}`);
+    if (lang.code === 'en') continue;
+    const units = unitsForLanguage(lang.code);
+    assert.ok(units.length >= 2, `Expected >= 2 units for ${lang.code}`);
+    for (const u of units) {
+      assert.ok(u.words.length >= 7, `Language unit ${u.id} needs >= 7 words`);
+      assert.ok(u.sents.length >= 4, `Language unit ${u.id} needs >= 4 sentences`);
+      for (const [sent, tr, dist] of u.sents) {
+        assert.match(sent, /\{.+?\}/, `Sentence missing {blank} in ${u.id}`);
+        assert.ok(tr.length > 0, `Translation empty in ${u.id}`);
+        assert.ok(Array.isArray(dist) && dist.length >= 2, `Distractors missing in ${u.id}`);
+      }
+      const lesson = buildLesson(u, lang);
+      assert.ok(lesson.some(q => q.ask === `${lang.name} karşılığı nedir?`), `Expected target language prompt for ${lang.code}`);
+      const found = findLanguageUnitById(u.id);
+      assert.equal(found?.lang.code, lang.code);
+    }
+  }
+  assert.equal(getLanguage('unknown').code, 'en');
+});
+
+test('speakScore and analyzeSpeech evaluate spoken transcripts word by word across scripts', () => {
   assert.equal(speakScore('Hello my friend', ['hello my friend']), 1);
   assert.ok(speakScore('This is my mother', ['this is mother']) >= 0.7);
   assert.equal(speakScore('Good morning teacher', ['completely unrelated']), 0);
+  assert.equal(speakScore('Guten Morgen', ['guten morgen']), 1);
+  assert.equal(speakScore('Доброе утро', ['доброе утро']), 1);
+  assert.equal(speakScore('صباح الخير', ['صباح الخير']), 1);
+  assert.equal(speakScore('こんにちは', ['こんにちは']), 1);
+
+  const partial = analyzeSpeech('This is my mother.', ['this is mother']);
+  assert.equal(partial.pct, 75);
+  assert.deepEqual(
+    partial.words.map(w => w.matched),
+    [true, true, false, true],
+  );
 });
 
-test('database schema and API routes include English progress and student class auto-creation', () => {
+test('retryQuestion and pickMotivation support wrong-answer review rounds', () => {
+  const unit = unitsForGrade(5)[0];
+  const q = buildLesson(unit).find(item => item.options);
+  const retried = retryQuestion(q);
+  assert.equal(retried.isRetry, true);
+  assert.equal(retried.retryCount, 1);
+  assert.equal(retried.answer, q.answer);
+  assert.equal(retried.options.length, q.options.length);
+  assert.ok(pickMotivation('wrong', 0).length > 5);
+  assert.ok(pickMotivation('retryIntro', 1).length > 5);
+  assert.ok(pickMotivation('speakTry', 2).length > 5);
+});
+
+test('database schema and API routes include English progress, language voice talk, and student class auto-creation', () => {
   const schema = fs.readFileSync(path.join(root, 'src/schema.sql'), 'utf8');
   const mig = fs.readFileSync(path.join(root, 'src/migrations/0021_english_progress.sql'), 'utf8');
   const api = fs.readFileSync(path.join(root, 'src/api.js'), 'utf8');
+  const langtalk = fs.readFileSync(path.join(root, 'src/langtalk.js'), 'utf8');
   assert.match(schema, /create table if not exists english_progress/i);
   assert.match(mig, /create table if not exists english_progress/i);
   assert.match(api, /on\('GET', '\/api\/english\/progress'/);
   assert.match(api, /on\('POST', '\/api\/english\/progress'/);
+  assert.match(api, /on\('POST', '\/api\/ai\/language-talk'/);
   assert.match(api, /resolveStudentClassId/);
+  assert.match(langtalk, /gemini-4-hydrogen/);
+  assert.match(langtalk, /gemini-3\.8-flash-lite-tts/);
+  assert.match(langtalk, /interactions\.create/);
 });

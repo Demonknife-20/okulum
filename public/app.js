@@ -17,7 +17,7 @@ const LAB_CHILDREN = [
   ['kimya3d', 'Kimya 3D Laboratuvarı', 'cube'],
   ['biyoloji', 'Biyoloji Laboratuvarı', 'chart'],
   ['bilgisayar', 'Bilgisayar Laboratuvarı', 'chart'],
-  ['ingilizce', 'İngilizce Laboratuvarı', 'globe'],
+  ['dil', 'Dil Laboratuvarı', 'globe'],
   ['topography', 'Türkiye Topoğrafya', 'chart'],
 ];
 const STUDY_CHILDREN = [
@@ -50,8 +50,10 @@ const errorView = error => `<div class="empty">
 // ---------- Tema ----------
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#0f1714' : '#f3f5f1';
-  $('#themeBtn').innerHTML = icon(theme === 'dark' ? 'sun' : 'moon');
+  document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#151c18' : '#f3f6f1';
+  const glyph = icon(theme === 'dark' ? 'sun' : 'moon');
+  if ($('#themeBtn')) $('#themeBtn').innerHTML = glyph;
+  if ($('#publicThemeBtn')) $('#publicThemeBtn').innerHTML = glyph;
 }
 ACTIONS.theme = el => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -185,7 +187,10 @@ async function routePublic() {
   const view = $('#publicView');
   setRouteProgress(true);
   const outgoing = view.children.length && fxEnabled()
-    ? view.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 130, fill: 'forwards' })
+    ? view.animate([
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+        { opacity: 0, transform: 'translateY(-8px) scale(0.995)' },
+      ], { duration: 140, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' })
     : null;
   if (outgoing) await outgoing.finished.catch(() => {});
   if (seq !== publicSeq) return;
@@ -195,10 +200,16 @@ async function routePublic() {
     const { html } = await renderPublic(page === 'ana' ? '' : page);
     if (seq !== publicSeq) return;
     view.innerHTML = html;
-    if (fxEnabled()) view.animate([{ opacity: 0, transform: 'translateY(12px) scale(.99)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    enterView(view);
+    if (fxEnabled()) {
+      view.animate([
+        { opacity: 0, transform: 'translateY(14px) scale(0.992)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+      ], { duration: 300, easing: 'cubic-bezier(.16,1,.3,1)' });
+    }
     document.querySelectorAll('[data-public]').forEach(a => a.classList.toggle('current', a.dataset.public === page));
     paintWidths(view);
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: fxEnabled() ? 'smooth' : 'auto' });
   } catch (error) {
     if (seq !== publicSeq) return;
     view.innerHTML = errorView(error);
@@ -212,12 +223,13 @@ let routeSeq = 0;
 async function routeApp() {
   const { page, params } = parseHash();
   const studyEntry = ['student', 'teacher'].includes(state.me.role) ? STUDY_CHILDREN.find(([key]) => key === page) : null;
-  const entry = NAV[state.me.role].find(([key]) => key === page) || LAB_CHILDREN.find(([key]) => key === page) || studyEntry || (page === 'pano' ? ['pano', 'Pano'] : page === 'sinav' ? ['sinavlar', 'Sınav'] : page === 'karne' ? ['karne', 'Karne'] : null);
+  const entry = NAV[state.me.role].find(([key]) => key === page) || LAB_CHILDREN.find(([key]) => key === page) || studyEntry || (page === 'ingilizce' ? ['dil', 'Dil Laboratuvarı'] : page === 'pano' ? ['pano', 'Pano'] : page === 'sinav' ? ['sinavlar', 'Sınav'] : page === 'karne' ? ['karne', 'Karne'] : null);
   const view = $('#view');
+  const crumbHtml = label => `<span class="crumb-school">${esc(state.school?.name || 'Okulum')}</span><span class="crumb-sep" aria-hidden="true">/</span><strong class="crumb-page">${esc(label)}</strong>`;
   if (!entry) {
     showApp();
     highlight('');
-    $('#crumb').textContent = `${state.school?.name || 'Okulum'} / Sayfa bulunamadı`;
+    $('#crumb').innerHTML = crumbHtml('Sayfa bulunamadı');
     view.innerHTML = notFoundHtml(true);
     setRouteProgress(false);
     return;
@@ -226,11 +238,14 @@ async function routeApp() {
   const seq = ++routeSeq;
   stopTimers();
   showApp();
-  highlight(page === 'pano' ? 'panolar' : page === 'sinav' ? 'sinavlar' : page);
-  $('#crumb').textContent = `${state.school?.name || 'Okulum'} / ${entry[1]}`;
+  highlight(page === 'pano' ? 'panolar' : page === 'sinav' ? 'sinavlar' : page === 'ingilizce' ? 'dil' : page);
+  $('#crumb').innerHTML = crumbHtml(entry[1]);
   setRouteProgress(true);
   const outgoing = view.children.length && fxEnabled()
-    ? view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' })
+    ? view.animate([
+        { opacity: 1, transform: 'translateY(0)' },
+        { opacity: 0, transform: 'translateY(-6px)' },
+      ], { duration: 135, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' })
     : null;
   if (outgoing) await outgoing.finished.catch(() => {});
   view.innerHTML = skeleton();
@@ -241,7 +256,12 @@ async function routeApp() {
     view.innerHTML = html;
     after?.();
     enterView(view);
-    if (fxEnabled()) view.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    if (fxEnabled()) {
+      view.animate([
+        { opacity: 0, transform: 'translateY(10px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' });
+    }
     paintWidths(view);
     labelTables(view);
     if (page === 'assignments') markSeen(state.me.role === 'student' ? ['assignments', 'grades'] : ['submissions']);
@@ -253,7 +273,7 @@ async function routeApp() {
     if (seq === routeSeq) setRouteProgress(false);
   }
   closeMenu();
-  window.scrollTo({ top: 0 });
+  window.scrollTo({ top: 0, behavior: fxEnabled() ? 'smooth' : 'auto' });
 }
 
 function route() {

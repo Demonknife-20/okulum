@@ -1,20 +1,37 @@
-// Ortak hareket sistemi: sayfa girişi, kademeli kart girişi, pencere ve bildirim açılışı.
+// Ortak hareket sistemi: sayfa girişi, kademeli kart girişi, sekme, pencere ve bildirim açılışı.
 // Uygulamanın "Efektler" ayarına uyar (fx.js). Ayar kapalıysa hiçbir animasyon çalışmaz.
 import { fxEnabled } from './fx.js';
 
 const reduced = () => !fxEnabled();
+const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
-// Sayfadaki kart, satır ve bölümler kademeli olarak yukarıdan süzülür
+// Sayfadaki başlık, kart, satır, tablo ve bölümler kademeli olarak yukarıdan süzülür
 export function enterView(root) {
   if (!root || reduced()) return;
-  const targets = [...root.querySelectorAll('.panel, .stat, .list-row, .pin, .empty, .lab-grid, .chem-game, .gx, table')].slice(0, 24);
+  const targets = [
+    ...root.querySelectorAll('.page-head, .c3d-top, .panel, .stat, .card-item, .child-card, .quick-link, .board-card, .school-card, .role-card, .cap-card, .steps, .help-section, .talk-card, .en-unit, .list-row, .pin, .empty, .lab-grid, .lab-panel, .chem-game, .gx, .table tbody tr'),
+  ].slice(0, 30);
   targets.forEach((el, i) => {
     el.animate([
-      { opacity: 0, transform: 'translateY(10px)' },
-      { opacity: 1, transform: 'translateY(0)' },
-    ], { duration: 360, delay: Math.min(i * 40, 400), easing: 'cubic-bezier(0.2,0.7,0.2,1)', fill: 'backwards' });
+      { opacity: 0, transform: 'translateY(10px) scale(0.994)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+    ], {
+      duration: 340,
+      delay: Math.min(i * 30, 360),
+      easing: EASE,
+      fill: 'backwards',
+    });
   });
   countUp(root);
+}
+
+// Sekme veya görünüm içi geçişler yumuşakça süzülür
+export function tabSwitch(el) {
+  if (!el || reduced()) return;
+  el.animate([
+    { opacity: 0, transform: 'translateY(6px)' },
+    { opacity: 1, transform: 'translateY(0)' },
+  ], { duration: 220, easing: EASE });
 }
 
 // İstatistik kartlarındaki tam sayılar sıfırdan sayarak yükselir (%85, 12 gibi)
@@ -26,7 +43,7 @@ export function countUp(root) {
     const [, pre, num, post] = m;
     const end = Number(num);
     if (!end) return;
-    const dur = 900;
+    const dur = 820;
     const t0 = performance.now();
     el.textContent = `${pre}0${post}`;
     const tick = (now) => {
@@ -43,16 +60,16 @@ export function countUp(root) {
 export function popIn(el) {
   if (!el || reduced()) return;
   el.animate([
-    { opacity: 0, transform: 'translateY(8px) scale(0.97)' },
+    { opacity: 0, transform: 'translateY(10px) scale(0.965)' },
     { opacity: 1, transform: 'translateY(0) scale(1)' },
-  ], { duration: 240, easing: 'cubic-bezier(0.2,0.7,0.2,1)' });
+  ], { duration: 260, easing: EASE });
 }
 
-// Bildirim alttan kayarak gelir
+// Bildirim sağ alttan yumuşakça kayarak gelir
 export function slideIn(el) {
   if (!el || reduced()) return;
   el.animate([
-    { opacity: 0, transform: 'translate(-50%, 14px)' },
-    { opacity: 1, transform: 'translate(-50%, 0)' },
-  ], { duration: 280, easing: 'cubic-bezier(0.2,0.7,0.2,1)' });
+    { opacity: 0, transform: 'translateY(16px) scale(0.96)' },
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+  ], { duration: 280, easing: EASE });
 }

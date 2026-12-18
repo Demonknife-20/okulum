@@ -2056,6 +2056,77 @@ on('POST', '/api/ai/chat', async ({ body, user }) => {
   return ok({ conversationId, reply, redacted: p.redacted });
 });
 
+// Dil Laboratuvarı sesli AI konuşma partneri (Piple tarzı sesli pratik)
+on('POST', '/api/ai/language-talk', async ({ body, user }) => {
+  if (!ai.enabled()) fail(503, 'Sesli AI konuşma partneri henüz etkin değil. Ayarlar > Secrets panelinden Gemini API anahtarını tanımlayın.');
+  const { rowCount: accepted } = await q('select 1 from ai_consents where user_id = $1 and version = $2 and withdrawn_at is null', [user.id, ai.NOTICE_VERSION]);
+  if (!accepted) fail(403, 'Sesli AI partnerini kullanmadan önce kullanım bildirimini kabul etmelisiniz.');
+
+  const startGreeting = body.startGreeting === true;
+  const rawMessage = String(body.message ?? '').trim();
+  const audioBase64 = String(body.audioBase64 ?? '').trim();
+  const audioMime = String(body.audioMime ?? 'audio/webm').slice(0, 60);
+  if (!startGreeting && !rawMessage && !audioBase64) fail(400, 'Konuşmak için bir ses kaydı veya ifade gönderin.');
+  if (rawMessage.length > 1500) fail(400, 'İfade en fazla 1500 karakter olabilir.');
+  if (audioBase64.length > 4 * 1024 * 1024) fail(400, 'Ses kaydı çok uzun. Lütfen daha kısa cümlelerle konuşun.');
+  if (rawMessage && ai.isInjection(rawMessage)) {
+    return ok({
+      userTranscript: sec.redact(rawMessage),
+      reply: 'Let us stay focused on our language practice! How was your day?',
+      translationTr: 'Dil pratiğimize odaklanalım! Günün nasıl geçti?',
+      coachTip: 'Lütfen yalnızca hedef dilde konuşma pratiği yapalım.',
+      suggestions: [],
+      audioBase64: null,
+      audioMime: null,
+    });
+  }
+
+  const { rows: [usage] } = await q('select used from ai_usage where user_id = $1 and day = current_date', [user.id]);
+  if ((usage?.used ?? 0) >= ai.DAILY_LIMIT) fail(429, `Bugünkü ${ai.DAILY_LIMIT} yapay zekâ hakkınızı kullandınız. Yarın tekrar deneyin.`);
+  const { rows: [all] } = await q('select coalesce(sum(used), 0)::int as n from ai_usage where day = current_date');
+  if (all.n >= ai.GLOBAL_DAILY) fail(429, 'Asistan bugün çok yoğun. Lütfen yarın tekrar deneyin.');
+  const month = await ai.monthUsed(user.id);
+  if (month.user >= ai.MONTHLY_LIMIT_USER) fail(429, `Bu ayki ${ai.MONTHLY_LIMIT_USER} yapay zekâ hakkınızı kullandınız.`);
+  if (month.global >= ai.MONTHLY_LIMIT) fail(429, 'Bu ay okul genelinde asistan kotası doldu. Yöneticinizle konuşun.');
+
+  const langtalk = require('./langtalk');
+  const langCode = String(body.langCode || 'en').slice(0, 12);
+  const langName = String(body.langName || 'İngilizce').slice(0, 60);
+  const langNative = String(body.langNative || langName).slice(0, 60);
+  const langBcp = String(body.langBcp || 'en-US').slice(0, 20);
+  const level = ['A1', 'B1', 'C1'].includes(body.level) ? body.level : 'A1';
+  const scenario = langtalk.SCENARIOS[body.scenario] ? body.scenario : 'free';
+  const voice = langtalk.VOICES.has(body.voice) ? body.voice : 'Kore';
+  const history = Array.isArray(body.history)
+    ? body.history.slice(-10).map(h => ({
+        role: h?.role === 'assistant' ? 'assistant' : 'user',
+        text: sec.redact(String(h?.text || '').slice(0, 500)),
+      }))
+    : [];
+
+  await aiSpend(user.id);
+  try {
+    const out = await langtalk.voiceTurn({
+      langCode,
+      langName,
+      langNative,
+      langBcp,
+      level,
+      scenario,
+      voice,
+      userText: rawMessage ? sec.redact(rawMessage) : '',
+      audioBase64,
+      audioMime,
+      history,
+      startGreeting,
+    });
+    return ok(out);
+  } catch (error) {
+    if (error instanceof ai.AiError) fail(error.status, error.message);
+    throw error;
+  }
+});
+
 // Sınav taslağı: öğretmen konu (ve isteğe bağlı örnek soru) yazar, yapay zekâ soruları üretir; kayıt yapılmaz
 on('POST', '/api/ai/quiz-draft', async ({ body, user }) => {
   if (!['teacher', 'principal'].includes(user.role)) fail(403, 'Sınav taslağı yalnızca öğretmenler içindir.');

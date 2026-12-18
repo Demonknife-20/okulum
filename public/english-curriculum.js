@@ -469,23 +469,116 @@ const shuffle = list => {
   return r;
 };
 const others = (unit, idx, skip, n) => shuffle(unit.words.filter(w => w[idx] !== skip)).slice(0, n).map(w => w[idx]);
-const norm = text => String(text).toLowerCase().replace(/[^a-z0-9\s']/g, ' ').split(/\s+/).filter(Boolean);
+const norm = text => String(text || '')
+  .toLocaleLowerCase()
+  .normalize('NFKC')
+  .replace(/[^\p{L}\p{N}\s']/gu, ' ')
+  .split(/\s+/)
+  .filter(Boolean);
 
-export function buildLesson(unit) {
+export function buildLesson(unit, langMeta = { code: 'en', name: 'İngilizce' }) {
+  const isEn = !langMeta?.code || langMeta.code === 'en';
+  const targetAsk = isEn ? 'İngilizcesi nedir?' : `${langMeta.name} karşılığı nedir?`;
   const fill = shuffle(unit.sents).slice(0, 4).map(([t, tr, d]) => {
     const answer = t.match(/\{(.+?)\}/)[1];
     return { type: 'fill', text: t.replace(/\{.+?\}/, '___'), full: t.replace(/[{}]/g, ''), tr, answer, options: shuffle([answer, ...d]) };
   });
   const w = shuffle(unit.words);
-  const toTr = w.slice(0, 3).map(([en, tr]) => ({ type: 'choice', ask: 'Türkçesi nedir?', prompt: en, say: en, answer: tr, options: shuffle([tr, ...others(unit, 1, tr, 2)]) }));
-  const toEn = w.slice(3, 5).map(([en, tr]) => ({ type: 'choice', ask: 'İngilizcesi nedir?', prompt: tr, say: '', answer: en, options: shuffle([en, ...others(unit, 0, en, 2)]) }));
-  const listen = w.slice(5, 7).map(([en]) => ({ type: 'listen', say: en, answer: en, options: shuffle([en, ...others(unit, 0, en, 2)]) }));
+  const toTr = w.slice(0, 3).map(([target, tr, reading]) => ({ type: 'choice', ask: 'Türkçesi nedir?', prompt: target, reading: reading || '', say: target, answer: tr, hintTr: tr, options: shuffle([tr, ...others(unit, 1, tr, 2)]) }));
+  const toTarget = w.slice(3, 5).map(([target, tr, reading]) => ({ type: 'choice', ask: targetAsk, prompt: tr, reading: reading || '', say: target, answer: target, hintTr: tr, options: shuffle([target, ...others(unit, 0, target, 2)]) }));
+  const listen = w.slice(5, 7).map(([target, tr, reading]) => ({ type: 'listen', say: target, reading: reading || '', answer: target, hintTr: tr, options: shuffle([target, ...others(unit, 0, target, 2)]) }));
   const speak = shuffle(unit.sents).slice(0, 2).map(([t, tr]) => ({ type: 'speak', text: t.replace(/[{}]/g, ''), tr }));
-  return [...shuffle([...fill, ...toTr, ...toEn, ...listen]), ...speak];
+  return [...shuffle([...fill, ...toTr, ...toTarget, ...listen]), ...speak];
+}
+
+export function retryQuestion(q) {
+  return {
+    ...q,
+    options: q.options ? shuffle(q.options) : undefined,
+    isRetry: true,
+    retryCount: (q.retryCount || 0) + 1,
+  };
 }
 
 export const speakScore = (target, heard) => {
   const want = norm(target);
-  const got = new Set(heard.flatMap(norm));
-  return want.length ? want.filter(t => got.has(t)).length / want.length : 0;
+  const gotList = (Array.isArray(heard) ? heard : [heard]).flatMap(norm);
+  const got = new Set(gotList);
+  if (!want.length) return 0;
+  // Boşluksuz yazı sistemleri (Japonca/Çince/Tayca) için tam alt dizi eşleşmesini de kabul et
+  if (want.length === 1 && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(want[0])) {
+    return gotList.some(g => g.includes(want[0]) || want[0].includes(g)) ? 1 : 0;
+  }
+  return want.filter(t => got.has(t)).length / want.length;
 };
+
+export function analyzeSpeech(target, heard) {
+  const heardArr = Array.isArray(heard) ? heard : [heard];
+  const rawWords = String(target || '').trim().split(/\s+/).filter(Boolean);
+  const gotList = heardArr.flatMap(norm);
+  const got = new Set(gotList);
+  const words = rawWords.map(text => {
+    const tokens = norm(text);
+    const matched = tokens.length
+      ? tokens.every(t => got.has(t) || (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(t) && gotList.some(g => g.includes(t) || t.includes(g))))
+      : true;
+    return { text, matched };
+  });
+  const score = speakScore(target, heardArr);
+  return { score, pct: Math.round(score * 100), words };
+}
+
+export const MOTIVATIONS = {
+  wrong: [
+    'Hata yapmak öğrenmenin en doğal parçası — bu soruyu en sonda tekrar deneyeceğiz!',
+    'Sorun değil! Doğrusunu aklında tut, birazdan yeniden karşına gelecek.',
+    'Her deneme hafızanı güçlendirir. Az sonra bir şansın daha olacak!',
+    'Merak etme, tekrar turunda bunu rahatlıkla çözeceksin.',
+  ],
+  correct: [
+    'Harika! Tam isabet.',
+    'Çok iyi gidiyorsun, böyle devam!',
+    'Süper! Kelime dağarcığın güçleniyor.',
+    'Mükemmel! Doğru cevabı hemen yakaladın.',
+  ],
+  combo: [
+    'Muhteşem seri! Odaklanman harika.',
+    'Durdurulamıyorsun! Üst üste doğru cevaplar.',
+    'Şahane bir tempo yakaladın!',
+  ],
+  retryIntro: [
+    'Şimdi yanlış yaptığın soruları pekiştirme zamanı — sen yaparsın!',
+    'Tekrar turu başladı! Az önceki hatalarını şimdi doğruya çevir.',
+  ],
+  retryOk: [
+    'Harika! Bu sefer başardın, işte öğrenme budur!',
+    'Süper dönüş! Az önce takıldığını şimdi doğru bildin.',
+  ],
+  speakTry: [
+    'Çok yaklaştın! Altı çizili kelimelere dikkat ederek tekrar deneyebilirsin.',
+    'İyi deneme! Örneği dinleyip cümleyi bir kez daha söylemeyi dene.',
+    'Acele etme, kelimeleri tane tane söyleyerek tekrar dene.',
+  ],
+  speakOk: [
+    'Harika telaffuz! Cümleyi çok net söyledin.',
+    'Süper konuştun! Sesin ve telaffuzun çok başarılı.',
+  ],
+  doneHigh: [
+    'Muhteşem bir çalışma! Konuya tamamen hakimsin.',
+    'Tebrikler! Azmin ve dikkatinle harika bir sonuç çıkardın.',
+  ],
+  doneMid: [
+    'Güzel ilerleme! Tekrar yaptıkça daha da hızlanacaksın.',
+    'Emeklerinin karşılığını alıyorsun, bir sonraki derste daha da iyisi gelecek!',
+  ],
+  doneLow: [
+    'Başlamak bitirmenin yarısıdır! Tekrar çalışarak kısa sürede ustalaşacaksın.',
+    'Her büyük başarı küçük adımlarla başlar — pes etmeden devam et!',
+  ],
+};
+
+export function pickMotivation(kind, seed = 0) {
+  const list = MOTIVATIONS[kind] || MOTIVATIONS.correct;
+  return list[Math.abs(Number(seed) || 0) % list.length];
+}
+
