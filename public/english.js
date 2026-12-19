@@ -642,7 +642,7 @@ function talkStudioHtml() {
       </button>
       <h2 class="talk-status">${esc(orbLabel)}</h2>
       <p class="talk-sub">${esc(orbSub)}</p>
-      ${S.talkError ? `<p class="talk-error" role="alert">${esc(S.talkError)}</p>` : ''}
+      ${S.talkError ? `<p class="talk-error" role="alert">${esc(S.talkError)} ${S.talkRetryPayload ? '<button class="btn ghost sm" type="button" data-en="talk-retry">🔄 Tekrar Dene</button>' : ''}</p>` : ''}
       <div class="talk-actions">${primaryAction}</div>
       ${transcriptHtml}
       ${hintsHtml}
@@ -1122,13 +1122,16 @@ export async function pageEnglish(params = {}) {
     say(turn.reply, 0.92, activeLang.bcp, finishSpeaking);
   };
 
-  const sendTalkTurn = async ({ message = '', audioBase64 = '', audioMime = '', startGreeting = false } = {}) => {
+  const sendTalkTurn = async ({ message = '', audioBase64 = '', audioMime = '', startGreeting = false, isRetry = false } = {}) => {
+    if (S.talkPhase === 'thinking') return;
     const activeLang = getLanguage(S.lang);
     stopTalkMedia();
     S.talkError = '';
     S.talkInterim = '';
     S.talkPhase = 'thinking';
-    if (message && !startGreeting) {
+    const historyForReq = S.talkTurns.slice(-8).map(t => ({ role: t.role, text: t.text }));
+    const lastTurn = S.talkTurns[S.talkTurns.length - 1];
+    if (message && !startGreeting && !(isRetry && lastTurn?.role === 'user' && lastTurn?.text === message)) {
       S.talkTurns = [...S.talkTurns, { role: 'user', text: message }];
     }
     show();
@@ -1146,10 +1149,11 @@ export async function pageEnglish(params = {}) {
           message,
           audioBase64,
           audioMime,
-          history: S.talkTurns.slice(-8).map(t => ({ role: t.role, text: t.text })),
+          history: historyForReq,
           startGreeting,
         },
       });
+      S.talkRetryPayload = null;
       if (res.userTranscript && !message && !startGreeting) {
         S.talkTurns = [...S.talkTurns, { role: 'user', text: res.userTranscript }];
       }
@@ -1166,6 +1170,7 @@ export async function pageEnglish(params = {}) {
       playTalkResponse(turn, activeLang);
     } catch (err) {
       S.talkPhase = 'idle';
+      S.talkRetryPayload = { message, audioBase64, audioMime, startGreeting };
       S.talkError = err.message || 'Yanıt alınamadı, tekrar dene.';
       show();
     }
@@ -1286,10 +1291,12 @@ export async function pageEnglish(params = {}) {
   };
 
   const startTalkSession = async () => {
+    if (S.talkPhase === 'thinking') return;
     S.talkActive = true;
     S.talkTurns = [];
     S.talkSuggestions = [];
     S.talkError = '';
+    S.talkRetryPayload = null;
     await sendTalkTurn({ startGreeting: true });
   };
 
@@ -1297,6 +1304,7 @@ export async function pageEnglish(params = {}) {
     S.talkActive = false;
     S.talkPhase = 'idle';
     S.talkInterim = '';
+    S.talkRetryPayload = null;
     stopAudio();
     show();
   };
@@ -1352,6 +1360,10 @@ export async function pageEnglish(params = {}) {
         }
         break;
       case 'talk-start': startTalkSession(); break;
+      case 'talk-retry':
+        if (S.talkRetryPayload) sendTalkTurn({ ...S.talkRetryPayload, isRetry: true });
+        else startTalkSession();
+        break;
       case 'talk-listen': startTalkListen(); break;
       case 'talk-stop-mic': stopTalkMicAndSend(); break;
       case 'talk-end': endTalkSession(); break;

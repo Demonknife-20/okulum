@@ -73,3 +73,11 @@ test('örnek deney yağ-su ve bakır: ilgili maddeler gerekir', () => {
   const bakir = { ...empty, worn: ['gozluk', 'eldiven'], tubes: [{ contents: ['bakir_sulfat', 'cinko_toz'], amounts: {}, temp: 21 }] };
   assert.equal(guideProgress(bakir, 'bakir').complete, true);
 });
+
+test('yeni rehberli deneyler: AgI çökelmesi, Fe-SCN, Cu-NH3 ve sirke-bikarbonat', () => {
+  assert.equal(guideProgress({ ...empty, worn: ['gozluk', 'eldiven'], tubes: [{ contents: ['gumus_nitrat', 'potasyum_iyodur'], temp: 20 }] }, 'cokme_sari').complete, true);
+  assert.equal(guideProgress({ ...empty, worn: ['gozluk', 'eldiven'], tubes: [{ contents: ['demir3_klorur', 'tiyosiyanat'], temp: 20 }] }, 'kan_kirmizi').complete, true);
+  assert.equal(guideProgress({ ...empty, worn: ['gozluk', 'eldiven', 'onluk'], tubes: [{ contents: ['bakir_sulfat', 'amonyak'], temp: 20 }] }, 'bakir_kompleks').complete, true);
+  assert.equal(guideProgress({ ...empty, worn: ['gozluk', 'eldiven'], tubes: [{ contents: ['sirke', 'kabartma_tozu'], temp: 18 }] }, 'sirke_soda').complete, true);
+});
+

@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { q, tx, currentTenantSchema, hasDatabase } = require('./db');
+const { q, tx, currentTenantSchema, hasDatabase, isMock } = require('./db');
 const { syncTenantSchool, forEachTenant } = require('./tenancy');
 const sec = require('./security');
 const guardian = require('./guardian');
@@ -241,7 +241,7 @@ on('GET', '/api/setup', async () => {
 }, { auth: false });
 
 on('POST', '/api/setup', async ({ req, body, res }) => {
-  if (!hasDatabase) fail(503, 'Veritabanı bağlantısı yapılandırılmamış. Okul kurulumu için PostgreSQL (DATABASE_URL) gereklidir.');
+  if (!hasDatabase || isMock()) fail(503, 'Veritabanı bağlantısı yapılandırılmamış. Okul kurulumu için PostgreSQL (DATABASE_URL) gereklidir.');
   guardIp(AUTH_MIN, `setup:${clientIp(req)}`);
   guardIp(AUTH_DAY, `setupD:${clientIp(req)}`, 'Kurulum için fazla deneme. Yarın tekrar dene.');
   const schoolName = str(body.schoolName, 120), schoolCity = str(body.schoolCity, 80);
@@ -280,7 +280,7 @@ on('POST', '/api/setup', async ({ req, body, res }) => {
 }, { auth: false });
 
 on('POST', '/api/login', async ({ req, res, body }) => {
-  if (!hasDatabase) fail(503, 'Veritabanı bağlantısı yapılandırılmamış. Giriş yapabilmek için PostgreSQL (DATABASE_URL) gereklidir.');
+  if (!hasDatabase || isMock()) fail(503, 'Veritabanı bağlantısı yapılandırılmamış. Giriş yapabilmek için PostgreSQL (DATABASE_URL) gereklidir.');
   const username = str(body.username, 40).toLowerCase();
   const pass = typeof body.password === 'string' ? body.password : '';
   const ipKey = `ip:${clientIp(req)}`, userKey = `user:${username}`;
@@ -327,7 +327,7 @@ on('POST', '/api/login', async ({ req, res, body }) => {
 }, { auth: false });
 
 on('POST', '/api/login/change-password', async ({ req, res, body }) => {
-  if (!hasDatabase) fail(503, 'Veritabanı bağlantısı yapılandırılmamış. Bu işlem için PostgreSQL (DATABASE_URL) gereklidir.');
+  if (!hasDatabase || isMock()) fail(503, 'Veritabanı bağlantısı yapılandırılmamış. Bu işlem için PostgreSQL (DATABASE_URL) gereklidir.');
   const username = str(body.username, 40).toLowerCase();
   const pass = typeof body.password === 'string' ? body.password : '';
   const ipKey = `ip:${clientIp(req)}`, userKey = `user:${username}`;
@@ -1388,7 +1388,7 @@ on('POST', '/api/english/progress', async ({ body, user }) => {
   if (total < 1 || total > 50 || correct < 0 || correct > total) fail(400, 'Geçersiz ders sonucu.');
   const rawGrade = body.gradeLevel !== undefined && body.gradeLevel !== null ? Number(body.gradeLevel) : null;
   if (rawGrade !== null && (!Number.isInteger(rawGrade) || rawGrade < 1 || rawGrade > 12)) fail(400, 'Geçersiz sınıf düzeyi.');
-  if (!hasDatabase) return ok({ mock: true });
+  if (!hasDatabase || isMock()) return ok({ mock: true });
 
   const accuracy = Math.round((correct / total) * 100);
   const gain = correct * 10 + (accuracy >= 80 ? 5 : 0);

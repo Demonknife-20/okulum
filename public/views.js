@@ -4730,37 +4730,96 @@ function setupEncoding() {
 // ---------- Kimya 3D laboratuvarı ----------
 const CHEM3D_PPE = ['eldiven', 'gozluk', 'onluk'];
 
+const CHEM3D_PPE_SVG = {
+  eldiven: `<svg class="c3d-ppe-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <path d="M21 56h22l2-11V24c0-2.5 3.6-2.5 3.6 0v12l3.8-4.4c1.6-1.8 4.4.4 2.8 2.6L46 47v9H21z" fill="#1d6fd6" opacity=".2"/>
+    <path d="M19 52l-1-17-4.8-7.4c-1.3-2 .8-4.4 2.9-3.1l4.9 3.6V14.5c0-2 3-2 3 0v11.5h1.5V10.5c0-2 3.2-2 3.2 0V26h1.5V12c0-2 3.2-2 3.2 0v14h1.5V16c0-2 3-2 3 0v22.5l-2.8 13.5H19z" fill="#3b97f7" stroke="#1656a8" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="17.5" y="51" width="21" height="5.5" rx="2.5" fill="#267de0" stroke="#1656a8" stroke-width="1.6"/>
+    <path d="M23 36c3-1.2 8-1.2 11 0" stroke="#bfe0ff" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M21.8 16v7M26.5 12v11M31.2 13.5V23M35.8 17.5V24" stroke="#9ed0ff" stroke-width="1.2" stroke-linecap="round"/>
+  </svg>`,
+  gozluk: `<svg class="c3d-ppe-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <path d="M8 29c0-5 3.5-8 8.5-8h31c5 0 8.5 3 8.5 8v8c0 5.5-4 9-9.5 9-4.5 0-7.6-2.4-9.8-6.2-1.9-3.2-7.5-3.2-9.4 0C25.1 43.6 22 46 17.5 46 12 46 8 42.5 8 37v-8z" fill="#1e2b33" stroke="#0f171c" stroke-width="1.8"/>
+    <path d="M11.5 28.5c0-3 2.2-4.5 5.5-4.5h10c2.2 0 3.5 1.3 3.5 3.6v6.8c0 4.5-3.3 8.2-8.2 8.2h-4.6c-3.8 0-6.2-2.7-6.2-6.5v-7.6z" fill="#89d8ff" fill-opacity=".72" stroke="#b9ebff" stroke-width="1.2"/>
+    <path d="M52.5 28.5c0-3-2.2-4.5-5.5-4.5H37c-2.2 0-3.5 1.3-3.5 3.6v6.8c0 4.5 3.3 8.2 8.2 8.2h4.6c3.8 0 6.2-2.7 6.2-6.5v-7.6z" fill="#89d8ff" fill-opacity=".72" stroke="#b9ebff" stroke-width="1.2"/>
+    <path d="M15 27l5 11M20 26l4.5 9.5M38 27l5 11M43 26l4.5 9.5" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity=".68"/>
+    <path d="M8 29H4v5h4M56 29h4v5h-4" stroke="#1b6b50" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M27.5 27.5h9" stroke="#374b57" stroke-width="2" stroke-linecap="round"/>
+  </svg>`,
+  onluk: `<svg class="c3d-ppe-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <path d="M22 10l10 5 10-5 9 7 4 21-7 2-3-13v29H19V27l-3 13-7-2 4-21 9-7z" fill="#f7faf8" stroke="#536d62" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M22 10l5 13 5-8 5 8 5-13" fill="#e1ece6" stroke="#536d62" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M32 23v33" stroke="#7d978c" stroke-width="1.4"/>
+    <circle cx="34.5" cy="29" r="1.3" fill="#3a5248"/><circle cx="34.5" cy="36" r="1.3" fill="#3a5248"/><circle cx="34.5" cy="43" r="1.3" fill="#3a5248"/>
+    <rect x="21" y="25" width="7" height="6" rx="1" fill="#e8f1ec" stroke="#6c877b" stroke-width="1.2"/>
+    <path d="M24 22v4" stroke="#1b6b50" stroke-width="1.8" stroke-linecap="round"/>
+    <rect x="20.5" y="39" width="8.5" height="9" rx="1.4" fill="#edf4f0" stroke="#6c877b" stroke-width="1.2"/>
+    <rect x="35.5" y="39" width="8.5" height="9" rx="1.4" fill="#edf4f0" stroke="#6c877b" stroke-width="1.2"/>
+  </svg>`,
+};
+
+const CHEM3D_PPE_META = {
+  eldiven: { title: 'Nitril Eldiven', desc: 'Kimyasal sıçramalara karşı el ve bilek koruması' },
+  gozluk: { title: 'Koruyucu Gözlük', desc: 'Polikarbonat lens · buhar ve sıçrama kalkanı' },
+  onluk: { title: 'Laboratuvar Önlüğü', desc: 'Asit, baz ve ısıya karşı gövde/kol bariyeri' },
+};
+
+const CHEM3D_MACHINE_SVG = {
+  stirrer: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 10h8M9 13V6h6v7"/><circle cx="8" cy="16.5" r="1"/><circle cx="16" cy="16.5" r="1"/></svg>`,
+  phmeter: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="12" height="14" rx="2"/><path d="M7 9h6M16 9h3v10"/><circle cx="19" cy="20" r="1.2"/></svg>`,
+  centrifuge: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 4v4M18.9 16l-3.5-2M5.1 16l3.5-2"/></svg>`,
+  spectro: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l6-10 6 10H3z"/><path d="M14 11h7M15 14h6M13 8h6"/></svg>`,
+  distiller: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="16" r="4"/><path d="M9 12.5L16 6l3 3-4.5 4.5"/><circle cx="18" cy="17" r="3"/></svg>`,
+  extractor: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h16l-3-6H7l-3 6z"/><path d="M9 8V4h6v4M8 18c1.2-1 2.4-1 3.6 0M13 18c1.2-1 2.4-1 3.6 0"/></svg>`,
+};
+
 const CHEM3D_MACHINES = [
-  { key: 'stirrer', icon: '🌀', name: 'Manyetik Karıştırıcı', desc: 'Çözünmeyi hızlandırır; 2. kademede 85°C ısıtır.' },
-  { key: 'phmeter', icon: '📊', name: 'Dijital pH Metre', desc: 'Asit, baz ve tuzların pH & iletkenliğini ölçer.' },
-  { key: 'centrifuge', icon: '🎡', name: 'Santrifüj (4000 RPM)', desc: 'Çökeltileri ve yağ-su karışımlarını hızla ayırır.' },
-  { key: 'spectro', icon: '🌈', name: 'UV-Vis Spektrofotometre', desc: 'Çözeltilerin tepe dalga boyunu (nm) analiz eder.' },
-  { key: 'distiller', icon: '⚗️', name: 'Damıtma Ünitesi', desc: 'Su ve etanolü kaynama noktasına göre saflaştırır.' },
-  { key: 'extractor', icon: '💨', name: 'Çeker Aspiratör', desc: 'Laboratuvar dumanını ve buharını hızla temizler.' },
+  { key: 'stirrer', name: 'Manyetik Karıştırıcı', desc: 'Çözünmeyi hızlandırır; 2. kademede 85°C ısıtır.' },
+  { key: 'phmeter', name: 'Dijital pH Metre', desc: 'Asit, baz ve tuzların pH & iletkenliğini ölçer.' },
+  { key: 'centrifuge', name: 'Santrifüj (4000 RPM)', desc: 'Çökeltileri ve yağ-su karışımlarını hızla ayırır.' },
+  { key: 'spectro', name: 'UV-Vis Spektrofotometre', desc: 'Çözeltilerin tepe dalga boyunu (nm) analiz eder.' },
+  { key: 'distiller', name: 'Damıtma Ünitesi', desc: 'Su ve etanolü kaynama noktasına göre saflaştırır.' },
+  { key: 'extractor', name: 'Çeker Aspiratör', desc: 'Laboratuvar dumanını ve buharını hızla temizler.' },
 ];
 
 function chem3dHtml() {
-  const btn = m => `<button class="material-btn" data-mat="${esc(m.key)}" type="button" title="${esc(m.name)}"><span class="m-icon">${m.icon}</span><span class="m-name">${esc(m.name)}</span></button>`;
+  const matSwatch = m => {
+    const hex = `#${((m.color ?? 0x4ca68a) >>> 0).toString(16).padStart(6, '0')}`;
+    if (m.tool) return `<span class="m-icon m-icon--tool">${m.icon}</span>`;
+    return `<span class="m-icon m-icon--reagent"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 3h6M10 3v5l-4.5 8.5A2.5 2.5 0 0 0 7.7 20h8.6a2.5 2.5 0 0 0 2.2-3.5L14 8V3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 14h9l1.3 2.5a1.5 1.5 0 0 1-1.3 2.2h-9a1.5 1.5 0 0 1-1.3-2.2L7.5 14z" fill="${hex}" opacity=".88"/></svg></span>`;
+  };
+  const btn = m => `<button class="material-btn" data-mat="${esc(m.key)}" type="button" title="${esc(m.name)}">${matSwatch(m)}<span class="m-name">${esc(m.name)}</span></button>`;
   const shelf = CHEM3D_MATERIALS.filter(m => !CHEM3D_PPE.includes(m.key)).map(btn).join('');
-  const ppe = CHEM3D_MATERIALS.filter(m => CHEM3D_PPE.includes(m.key)).map(btn).join('');
+  const ppe = CHEM3D_MATERIALS.filter(m => CHEM3D_PPE.includes(m.key)).map(m => {
+    const meta = CHEM3D_PPE_META[m.key] ?? { title: m.name, desc: 'Koruyucu ekipman' };
+    return `<button class="material-btn c3d-ppe-card" data-mat="${esc(m.key)}" type="button" title="${esc(meta.title)}">
+      <span class="c3d-ppe-art">${CHEM3D_PPE_SVG[m.key] || m.icon}</span>
+      <span class="c3d-ppe-copy">
+        <strong>${esc(meta.title)}</strong>
+        <small>${esc(meta.desc)}</small>
+        <span class="c3d-ppe-state" data-ppe-state="${esc(m.key)}">Takılı değil · Giymek için tıkla</span>
+      </span>
+    </button>`;
+  }).join('');
   const machines = CHEM3D_MACHINES.map(m => `<button class="c3d-machine-btn" type="button" data-machine="${esc(m.key)}">
-    <span class="c3d-m-ico" aria-hidden="true">${m.icon}</span>
+    <span class="c3d-m-ico" aria-hidden="true">${CHEM3D_MACHINE_SVG[m.key] || ''}</span>
     <span class="c3d-m-copy"><strong>${esc(m.name)}</strong><small>${esc(m.desc)}</small></span>
     <span class="c3d-m-state" id="chem3d-m-${esc(m.key)}">Hazır</span>
   </button>`).join('');
   return `<div class="c3d">
     <header class="c3d-top">
       <div class="c3d-title">
-        <span class="c3d-dot" aria-hidden="true"></span>
-        <div><strong>Kimya 3D Laboratuvarı</strong><small>Birinci şahıs · deney masası ve analiz cihazları</small></div>
+        <span class="c3d-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v5.5l-4.5 8A2.5 2.5 0 0 0 7.7 20h8.6a2.5 2.5 0 0 0 2.2-3.5L14 8.5V3"/><path d="M7.5 14h9"/></svg></span>
+        <div><strong>Kimya 3D Laboratuvarı</strong><small>Geniş laboratuvar · eklemli eller, reaktif rafları ve analiz cihazları</small></div>
       </div>
       <div class="c3d-pills" aria-live="off">
-        <span class="c3d-pill">🌡️ <span>En sıcak</span> <b id="chem3d-temp">20°C</b></span>
-        <span class="c3d-pill">✋ <span>Elinizde</span> <b id="chem3d-mat">—</b></span>
-        <span class="c3d-pill c3d-pill--flame">🔥 <span>Ocak</span> <b id="chem3d-flame">Kapalı</b></span>
+        <span class="c3d-pill"><span>Güvenlik</span> <b id="chem3d-ppe-count">0/3</b></span>
+        <span class="c3d-pill"><span>En sıcak</span> <b id="chem3d-temp">20°C</b></span>
+        <span class="c3d-pill"><span>Elinizde</span> <b id="chem3d-mat">—</b></span>
+        <span class="c3d-pill c3d-pill--flame"><span>Ocak</span> <b id="chem3d-flame">Kapalı</b></span>
       </div>
       <div class="c3d-actions">
-        <button class="btn primary sm" id="chem3d-heat" type="button">🔥 Ocağı aç</button>
+        <button class="btn primary sm" id="chem3d-heat" type="button">Ocağı aç</button>
         <button class="btn sm" id="chem3d-reset" type="button">↺ Sıfırla</button>
         <button class="btn ghost sm" id="chem3d-fullscreen" type="button" aria-pressed="false" title="Tam ekran">⛶ Tam ekran</button>
         <button class="btn ghost sm" id="chem3d-help" type="button" aria-expanded="false" aria-controls="chem3d-helpbox">? Yardım</button>
@@ -4769,7 +4828,7 @@ function chem3dHtml() {
     <div class="chem3d-msg c3d-banner" id="chem3d-msg" role="status" aria-live="polite">Bir malzeme seçin ya da sahnede bir şeye tıklayın.</div>
     <section class="c3d-help" id="chem3d-helpbox" hidden>
       <div><h4>Gezinme</h4><p><kbd>W A S D</kbd> veya ok tuşları, ekrandaki ▲ ◀ ▼ ▶ düğmeleri veya sağdaki kamera odak butonları.</p></div>
-      <div><h4>Etkileşim</h4><p>Tıkla: al, dök, tart, ısıt, cihaza yükle. <kbd>Q</kbd> elindekini bırakır.</p></div>
+      <div><h4>Etkileşim</h4><p>Tıkla: el uzanıp alır, döker, tartar, ısıtır veya cihaza yükler. <kbd>Q</kbd> elindekini bırakır.</p></div>
       <div><h4>Makineler</h4><p>Elinizde tüp varken <b>Karıştırıcı</b>, <b>pH Metre</b>, <b>Santrifüj</b>, <b>Spektrofotometre</b>, <b>Damıtma</b> veya <b>Evye</b>'ye tıklayın.</p></div>
       <div><h4>Güvenlik</h4><p>Önce <b>gözlük, eldiven ve önlük</b> giyin. Asidi suya ekleyin; su 100 °C'de kaynar.</p></div>
     </section>
@@ -4783,17 +4842,20 @@ function chem3dHtml() {
         </div>
         <div id="chem3d-materials">
           <section class="c3d-panel" role="tabpanel" data-panel="raf">
-            <label class="c3d-search"><span class="sr-only">Malzeme ara</span><input type="search" id="chem3d-search" placeholder="Malzeme ara…" autocomplete="off"></label>
+            <label class="c3d-search"><span class="sr-only">Malzeme ara</span><input type="search" id="chem3d-search" placeholder="Malzeme veya araç ara…" autocomplete="off"></label>
             <div class="material-grid" data-grid="raf">${shelf}</div>
-            <p class="c3d-note">Malzemeye tıklayın, elinize alın. Sonra tüpe tıklayarak dökün. Tüpte en fazla üç madde olabilir.</p>
+            <p class="c3d-note">Malzemeye tıklayın, eliniz uzanıp alsın. Sonra tüpe tıklayarak dökün. Tüpte en fazla 3 madde olabilir.</p>
           </section>
           <section class="c3d-panel" role="tabpanel" data-panel="makineler" hidden>
             <p class="c3d-note">Cihazları doğrudan sahnede tıklayarak ya da buradan çalıştırabilirsiniz.</p>
             <div class="c3d-machine-list" id="chem3d-machines">${machines}</div>
           </section>
           <section class="c3d-panel" role="tabpanel" data-panel="ekipman" hidden>
-            <p class="c3d-note">Koruyucu ekipmanı buradan ya da sağ duvardaki askıdan giyin. Ocak ve dökme işlemleri için gerekir.</p>
-            <div class="material-grid" data-grid="ekipman">${ppe}</div>
+            <div class="c3d-ppe-summary" id="chem3d-ppe-summary">
+              <strong>Koruyucu Donanım (0/3)</strong>
+              <small>Ocak ve dökme deneyleri için gözlük, eldiven ve önlük giyin.</small>
+            </div>
+            <div class="c3d-ppe-list" data-grid="ekipman">${ppe}</div>
           </section>
           <section class="c3d-panel" role="tabpanel" data-panel="durum" hidden>
             <div class="lab-stats">
@@ -4802,7 +4864,7 @@ function chem3dHtml() {
             </div>
             <p class="chem3d-info" id="chem3d-info"></p>
             <h4 class="c3d-sub">Rehberli deney</h4>
-            <label class="field"><span>Kılavuz seçin</span><select id="chem3d-guide"><option value="">Kılavuz kapalı</option><option value="notr">Asit–baz nötrleşmesi</option><option value="kaynama">Suyun kaynaması</option><option value="metal">Metal ile asit</option><option value="titrasyon">Titrasyon (dönüm noktası)</option><option value="karbonat">Kireç taşı ile asit</option><option value="bakir">Çinko ile bakır sülfat</option><option value="magnezyum">Magnezyum yanması</option><option value="yag">Yağ ve su</option></select></label>
+            <label class="field"><span>Kılavuz seçin</span><select id="chem3d-guide"><option value="">Kılavuz kapalı</option><option value="notr">Asit–baz nötrleşmesi</option><option value="kaynama">Suyun kaynaması</option><option value="metal">Metal ile asit</option><option value="titrasyon">Titrasyon (dönüm noktası)</option><option value="karbonat">Kireç taşı ile asit</option><option value="bakir">Çinko ile bakır sülfat</option><option value="magnezyum">Magnezyum yanması</option><option value="yag">Yağ ve su</option><option value="cokme_sari">Gümüş iyodür çökelmesi (AgI)</option><option value="kan_kirmizi">Demir-tiyosiyanat kompleksi</option><option value="bakir_kompleks">Bakır-amonyak renk değişimi</option><option value="sirke_soda">Sirke ve sodyum bikarbonat</option></select></label>
             <p class="chem3d-guide-title" id="chem3d-guide-title"></p>
             <ol class="chem3d-checklist" id="chem3d-checklist"></ol>
             <h4 class="c3d-sub">Deney günlüğü</h4>
@@ -4820,7 +4882,8 @@ function chem3dHtml() {
             <span class="chip"><kbd>Q</kbd> bırak</span>
           </div>
           <div class="chem3d-views" aria-label="Kamera açıları">
-            <button class="c3d-view-btn" type="button" data-cam="bench">Ana tezgah</button>
+            <button class="c3d-view-btn active" type="button" data-cam="bench">Ana tezgah</button>
+            <button class="c3d-view-btn" type="button" data-cam="shelves">Reaktif rafları</button>
             <button class="c3d-view-btn" type="button" data-cam="machines_r">Santrifüj &amp; Spektro</button>
             <button class="c3d-view-btn" type="button" data-cam="machines_l">Damıtma &amp; Aspiratör</button>
             <button class="c3d-view-btn" type="button" data-cam="board">Periyodik tablo</button>
@@ -4883,10 +4946,23 @@ function setChem3dStatus(s) {
     msg.textContent = s.message;
     msg.className = `chem3d-msg c3d-banner ${s.tone || ''}`;
   }
+  const wornList = s.worn ?? [];
+  text('chem3d-ppe-count', `${wornList.length}/3`);
+  const ppeSummary = document.getElementById('chem3d-ppe-summary');
+  if (ppeSummary) {
+    ppeSummary.classList.toggle('ready', wornList.length === 3);
+    ppeSummary.innerHTML = wornList.length === 3
+      ? `<strong>Koruyucu Donanım (3/3 · Tam koruma)</strong><small>Tüm güvenlik ekipmanları takılı; deneylere hazırsınız.</small>`
+      : `<strong>Koruyucu Donanım (${wornList.length}/3)</strong><small>Ocak ve dökme deneyleri için gözlük, eldiven ve önlük giyin.</small>`;
+  }
+  CHEM3D_PPE.forEach(k => {
+    const st = document.querySelector(`[data-ppe-state="${k}"]`);
+    if (st) st.textContent = wornList.includes(k) ? 'Giyildi ✓ · Çıkarmak için tıkla' : 'Takılı değil · Giymek için tıkla';
+  });
   document.querySelectorAll('[data-mat]').forEach(b => b.classList.toggle('active', b.dataset.mat === s.selected));
-  document.querySelectorAll('[data-mat]').forEach(b => b.classList.toggle('worn', (s.worn ?? []).includes(b.dataset.mat)));
+  document.querySelectorAll('[data-mat]').forEach(b => b.classList.toggle('worn', wornList.includes(b.dataset.mat)));
   const heat = document.getElementById('chem3d-heat');
-  if (heat) heat.textContent = s.burnerOn ? '⏸ Ocağı söndür' : '🔥 Ocağı aç';
+  if (heat) heat.textContent = s.burnerOn ? 'Ocağı söndür' : 'Ocağı aç';
 }
 
 function mountChem3d() {
@@ -4987,10 +5063,15 @@ async function pageKimya3d() {
       });
       document.querySelector('.chem3d-views')?.addEventListener('click', e => {
         const camBtn = e.target.closest('[data-cam]');
-        if (camBtn) chem3dView?.focusView?.(camBtn.dataset.cam);
+        if (!camBtn) return;
+        document.querySelectorAll('.c3d-view-btn').forEach(x => x.classList.toggle('active', x === camBtn));
+        chem3dView?.focusView?.(camBtn.dataset.cam);
       });
       document.getElementById('chem3d-heat')?.addEventListener('click', () => chem3dView?.toggleBurner());
-      document.getElementById('chem3d-reset')?.addEventListener('click', () => chem3dView?.reset());
+      document.getElementById('chem3d-reset')?.addEventListener('click', () => {
+        document.querySelectorAll('.c3d-view-btn').forEach(x => x.classList.toggle('active', x.dataset.cam === 'bench'));
+        chem3dView?.reset();
+      });
       // Deney günlüğünü metin olarak indir
       document.getElementById('chem3d-export')?.addEventListener('click', () => {
         const lines = [...document.querySelectorAll('#chem3d-log li')].reverse().map((li, i) => `${i + 1}. ${li.textContent}`);

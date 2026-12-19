@@ -37,3 +37,15 @@ test('periyodik tablo: element bilgisi ve alınabilir malzemeler', () => {
   assert.equal(elementInfo('Xx'), null);
   assert.ok(SUBSTANCES.termometre.tool);
 });
+
+test('yeni bileşikler ve tepkimeler: AgI çökelmesi, Fe-SCN kompleksi, Cu-NH3 kompleksi ve sirke-bikarbonat', () => {
+  const agi = applicableReactions({ contents: ['gumus_nitrat', 'potasyum_iyodur'], temp: 20, lastAdded: 'potasyum_iyodur', reacted: new Set() });
+  assert.ok(agi.some(r => r.id === 'gumus_iyodur'));
+  const fe = applicableReactions({ contents: ['demir3_klorur', 'tiyosiyanat'], temp: 20, lastAdded: 'tiyosiyanat', reacted: new Set() });
+  assert.ok(fe.some(r => r.id === 'kan_kompleks'));
+  const cu = applicableReactions({ contents: ['bakir_sulfat', 'amonyak'], temp: 20, lastAdded: 'amonyak', reacted: new Set() });
+  assert.ok(cu.some(r => r.id === 'bakir_amonyak'));
+  const sirke = applicableReactions({ contents: ['sirke', 'kabartma_tozu'], temp: 20, lastAdded: 'kabartma_tozu', reacted: new Set() });
+  assert.ok(sirke.some(r => r.id === 'sirke_bikarbonat' && r.fx?.type === 'bubbles'));
+});
+

@@ -89,7 +89,14 @@ api.useMachine('distiller'); RAF.step(16);
 check('damıtma ünitesi başlatıldı', last().machines?.distRunning === true, last().message?.slice(0, 60));
 api.useMachine('extractor'); RAF.step(16);
 check('çeker aspiratör çalıştırıldı', last().machines?.extractorOn === true);
-check('kamera odak presetleri çalışıyor', api.focusView('machines_r') === true);
+check('kamera odak presetleri çalışıyor', api.focusView('machines_r') === true && api.focusView('shelves') === true);
+
+// 9b. Yeni bileşikler: Demir(III) + Tiyosiyanat kan kırmızısı kompleksi ve UV-Vis (447 nm)
+api.reset(); RAF.step(16);
+api.select('demir3_klorur'); hitWith(tubeRoot()); press(); RAF.step(16);
+api.select('tiyosiyanat'); hitWith(tubeRoot()); press(); RAF.step(16);
+api.useMachine('spectro'); RAF.step(16);
+check('yeni bileşik kompleksi spektrofotometre ölçümü (447 nm)', /447 nm/.test(last().machines?.spectroPeak ?? ''), String(last().machines?.spectroPeak));
 
 // 10. Sıfırlama ve uzun simülasyon (hata yakalamak için)
 for (let i = 0; i < 300; i += 1) RAF.step(33);

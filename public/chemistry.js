@@ -19,6 +19,14 @@ export const SUBSTANCES = {
   bakir_sulfat: { name: 'Bakır(II) sülfat çözeltisi', formula: 'CuSO₄', density: 1.1, cp: 3.8, kind: 'liquid', ml: 15, color: 0x3f7fd9, fill: 0.25 },
   cinko_toz: { name: 'Çinko tozu', formula: 'Zn', density: 7.1, cp: 0.39, kind: 'solid', g: 3, color: 0x9aa3ad, fill: 0.08 },
   kalsiyum_karbonat: { name: 'Kalsiyum karbonat (kireç tozu)', formula: 'CaCO₃', density: 2.7, cp: 0.82, kind: 'solid', g: 8, color: 0xf5f1e6, fill: 0.2 },
+  gumus_nitrat: { name: 'Gümüş nitrat çözeltisi', formula: 'AgNO₃ (0.1 M)', density: 1.02, cp: 3.9, kind: 'liquid', ml: 15, color: 0xedf4ff, fill: 0.25 },
+  potasyum_iyodur: { name: 'Potasyum iyodür çözeltisi', formula: 'KI (0.1 M)', density: 1.02, cp: 3.9, kind: 'liquid', ml: 15, color: 0xf8f6e4, fill: 0.25 },
+  demir3_klorur: { name: 'Demir(III) klorür', formula: 'FeCl₃ (0.5 M)', density: 1.06, cp: 3.8, kind: 'liquid', ml: 15, color: 0xe3a835, fill: 0.25 },
+  tiyosiyanat: { name: 'Potasyum tiyosiyanat', formula: 'KSCN (0.5 M)', density: 1.02, cp: 3.9, kind: 'liquid', ml: 10, color: 0xf5f9ff, fill: 0.2 },
+  hidrojen_peroksit: { name: 'Hidrojen peroksit', formula: 'H₂O₂ (%6)', density: 1.02, cp: 4.0, kind: 'liquid', ml: 20, color: 0xe6f8ff, fill: 0.35 },
+  kabartma_tozu: { name: 'Sodyum bikarbonat', formula: 'NaHCO₃', density: 2.2, cp: 0.87, kind: 'solid', g: 6, color: 0xffffff, fill: 0.16 },
+  sirke: { name: 'Asetik asit (sirke)', formula: 'CH₃COOH', density: 1.01, cp: 3.8, kind: 'liquid', ml: 20, color: 0xfcf9e8, fill: 0.35 },
+  amonyak: { name: 'Amonyak çözeltisi', formula: 'NH₃ (1 M)', density: 0.96, cp: 4.1, kind: 'liquid', ml: 20, color: 0xeef5ff, fill: 0.35 },
   kibrit: { name: 'Kibrit', formula: '—', tool: true, color: 0xd32f2f },
   tripod: { name: 'Üç ayaklı + amyant teli', formula: '—', tool: true, color: 0x7a7a7a },
   termometre: { name: 'Lazerli termometre', formula: '—', tool: true, color: 0xe53935 },
@@ -184,6 +192,16 @@ export const REACTIONS = [
   { id: 'etanol_yanma', needs: ['etanol'], minTemp: 78, name: 'TEHLİKE: etanol tutuştu!', tone: 'warn', desc: 'Etanol buharı kaynama noktasında alev aldı. Alkolü açık alevden uzak tutun.', color: 0x6b5a45, heat: 25, fx: { type: 'smoke', minTemp: 60 } },
   { id: 'kaynama', needs: ['su'], minTemp: 100, name: 'Kaynama', tone: 'ok', desc: 'Su 100 °C\'de kaynayıp buhara dönüştü.', color: 0xbfe3ff, fx: { type: 'steam', minTemp: 95 } },
   { id: 'yanma', needs: ['kagit'], minTemp: 200, name: 'Yanma', tone: 'warn', desc: 'Kağıt yüksek sıcaklıkta yanıp kömürleşti.', color: 0x3e2a1e, fx: { type: 'smoke', minTemp: 150 } },
+  { id: 'gumus_klorur', needs: ['gumus_nitrat', 'tuz'], name: 'Beyaz AgCl çökeltisi', tone: 'ok', desc: 'Gümüş nitrat ile klorür iyonları birleşip beyaz gümüş klorür (AgCl) çökeltisi oluşturdu.', color: 0xf5f7fa },
+  { id: 'gumus_asit_cl', needs: ['gumus_nitrat', 'asit'], name: 'Beyaz AgCl çökeltisi', tone: 'ok', desc: 'Gümüş iyonları HCl içindeki klorürle beyaz gümüş klorür (AgCl) çökeltisi verdi.', color: 0xf5f7fa },
+  { id: 'gumus_iyodur', needs: ['gumus_nitrat', 'potasyum_iyodur'], name: 'Sarı AgI çökeltisi', tone: 'ok', desc: 'Gümüş nitrat ile potasyum iyodür tepkimeye girip parlak sarı gümüş iyodür (AgI) çökeltisi oluşturdu.', color: 0xf6c927 },
+  { id: 'kan_kompleks', needs: ['demir3_klorur', 'tiyosiyanat'], name: 'Demir-Tiyosiyanat kompleksi', tone: 'ok', desc: 'Fe³⁺ ile SCN⁻ iyonları koyu kan kırmızısı [Fe(SCN)]²⁺ kompleksi oluşturdu.', color: 0x8e001a },
+  { id: 'demir_baz_cokme', needs: ['demir3_klorur', 'baz'], name: 'Fe(OH)₃ çökeltisi', tone: 'ok', desc: 'Demir(III) iyonları bazik ortamda pas rengi demir(III) hidroksit çökeltisi verdi.', color: 0xb5531b },
+  { id: 'bakir_amonyak', needs: ['bakir_sulfat', 'amonyak'], name: 'Derin lacivert Bakır-Amonyak kompleksi', tone: 'ok', desc: 'Bakır(II) çözeltisi amonyakla birleşerek koyu lacivert [Cu(NH₃)₄]²⁺ kompleksi oluşturdu.', color: 0x1b3bbf },
+  { id: 'peroksit_kmno4', needs: ['hidrojen_peroksit', 'permanganat'], name: 'Hızlı O₂ çıkışı!', tone: 'ok', desc: 'Potasyum permanganat H₂O₂ ayrışmasını hızlandırdı; bol oksijen gazı ve su buharı çıktı.', color: 0x6d523b, heat: 32, fx: { type: 'bubbles', minTemp: 0 } },
+  { id: 'sirke_bikarbonat', needs: ['sirke', 'kabartma_tozu'], name: 'Sirke–Karbonat köpürmesi', tone: 'ok', desc: 'Asetik asit ile sodyum bikarbonat tepkimesinden yoğun karbondioksit (CO₂) köpürmesi oluştu.', color: 0xecf7ff, heat: -3, fx: { type: 'bubbles', minTemp: 0 } },
+  { id: 'amonyak_pembe', needs: ['amonyak', 'fenolftalein'], name: 'Zayıf baz göstergesi', tone: 'ok', desc: 'Amonyak çözeltisi fenolftaleini pembeye boyadı (pH ≈ 11.1).', color: 0xff6bb5 },
+  { id: 'sirke_notr', needs: ['sirke', 'baz'], name: 'Zayıf asit–kuvvetli baz nötrleşmesi', tone: 'ok', desc: 'Asetik asit NaOH ile nötrleşerek sodyum asetat tamponu oluşturdu.', color: 0xe6f6ff, heat: 24 },
 ];
 
 // ---- Genel element kuralları: veri tablosundan üretilir (kolay genişletme) ----
@@ -363,6 +381,14 @@ export function productsFor(contents) {
   }
   if (has('etanol') && has('su') === false && has('kagit') === false) out.push('karbondioksit (CO₂) ve su (H₂O) (yanma)');
   if (has('kagit')) out.push('karbondioksit ve su buharı', 'kül');
+  if (has('gumus_nitrat') && (has('tuz') || has('asit'))) out.push('gümüş klorür çökeltisi (AgCl)');
+  if (has('gumus_nitrat') && has('potasyum_iyodur')) out.push('gümüş iyodür çökeltisi (AgI)', 'potasyum nitrat (KNO₃)');
+  if (has('demir3_klorur') && has('tiyosiyanat')) out.push('[Fe(SCN)]²⁺ kompleksi');
+  if (has('demir3_klorur') && has('baz')) out.push('demir(III) hidroksit (Fe(OH)₃)', 'NaCl');
+  if (has('bakir_sulfat') && has('amonyak')) out.push('tetraaminbakır(II) kompleksi [Cu(NH₃)₄]²⁺');
+  if (has('hidrojen_peroksit') && has('permanganat')) out.push('oksijen gazı (O₂)', 'mangan(IV) oksit (MnO₂)', 'su (H₂O)');
+  if (has('sirke') && has('kabartma_tozu')) out.push('sodyum asetat (CH₃COONa)', 'karbondioksit (CO₂)', 'su (H₂O)');
+  if (has('sirke') && has('baz')) out.push('sodyum asetat (CH₃COONa)', 'su (H₂O)');
   return [...new Set(out)];
 }
 

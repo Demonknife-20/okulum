@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { pool, migrateTenantSchema, hasDatabase } = require('./db');
+const { pool, migrateTenantSchema, hasDatabase, isMock } = require('./db');
 const sec = require('./security');
 const { schemaForSlug, validSlug, schoolUrl } = require('./tenancy');
 const { createLimiter } = require('./security');
@@ -82,7 +82,7 @@ function json(res, status, body, headers = {}) {
 
 async function handlePlatformApi({ req, res, url, body }) {
   if (url.pathname === '/api/platform/login' && req.method === 'POST') {
-    if (!hasDatabase) {
+    if (!hasDatabase || isMock()) {
       return json(res, 503, { error: 'Veritabanı yapılandırılmamış. Platform yönetimi için DATABASE_URL gereklidir.' });
     }
     const username = str(body.username, 32).toLowerCase();

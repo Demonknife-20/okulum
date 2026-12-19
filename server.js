@@ -2,7 +2,7 @@ const http = require('node:http');
 const crypto = require('crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { q, pool, withTenant, hasDatabase } = require('./src/db');
+const { q, pool, withTenant, hasDatabase, activateMockFallback, isMock } = require('./src/db');
 const storage = require('./src/storage');
 const { handleApi, toHttpError, HttpError } = require('./src/api');
 const { createLimiter } = require('./src/security');
@@ -165,11 +165,11 @@ const server = http.createServer(async (req, res) => {
     return send(res, 503, { error: 'Veritabanına bağlanılıyor. Birkaç saniye sonra tekrar deneyin.' });
   }
   if (url.pathname === '/healthz') {
-    if (!hasDatabase) {
+    if (!hasDatabase || isMock()) {
       return send(res, 200, {
         ok: true,
         version: require('./package.json').version,
-        db: 'mock',
+        db: hasDatabase ? 'mock-fallback' : 'mock',
         storage: storage.useSupabase ? 'supabase' : 'local',
         uptimeSec: Math.round(process.uptime()),
       });
@@ -403,6 +403,8 @@ async function waitForDb({ maxDelayMs = 30_000, deadlineMs = 60_000 } = {}) {
 
 let dbReady = false;
 
+const IS_PROD = Boolean(process.env.RENDER || process.env.NODE_ENV === 'production');
+
 async function start() {
   if (process.env.RENDER && process.env.NODE_ENV === 'production' && !storage.useSupabase) {
     throw new Error('Üretimde SUPABASE_URL ve SUPABASE_SERVICE_ROLE_KEY zorunlu (dosyalar Supabase Storage\'da tutulur).');
@@ -418,7 +420,7 @@ async function start() {
   await new Promise(resolve => server.listen(PORT, HOST, resolve));
   console.log(`Okulum port ${PORT} üzerinde dinliyor; veritabanı bekleniyor…`);
   try {
-    await waitForDb();
+    await waitForDb(IS_PROD ? {} : { maxDelayMs: 2_000, deadlineMs: 6_000 });
     await tenancy.initializeTenancy();
     await platform.bootstrapPlatformAdmin();
     await storage.ensureBucket();
@@ -427,6 +429,12 @@ async function start() {
     require('./src/api').startDigestSchedule();
     require('./src/api').startReminderSchedule();
   } catch (error) {
+    if (!IS_PROD) {
+      console.warn(`Uyarı: Veritabanına ulaşılamadı (${error.message}). Geliştirme sunucusu mock modda devam ediyor.`);
+      activateMockFallback();
+      dbReady = true;
+      return;
+    }
     console.error('Başlatma hatası (veritabanı):', error.message);
     throw error;
   }

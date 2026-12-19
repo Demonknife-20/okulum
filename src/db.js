@@ -6,7 +6,8 @@ const { Pool, types } = require('pg');
 // DATE sütunları JS Date'e dönüşmesin (saat dilimi kaymasın), düz metin gelsin.
 types.setTypeParser(1082, value => value);
 
-let pool;
+let activePool;
+let mockFallback = false;
 const url = process.env.DATABASE_URL;
 const mockQuery = async (text = '') => {
   if (/\bcount\s*\(/i.test(String(text))) {
@@ -25,26 +26,44 @@ const createMockPool = () => ({
 
 if (!url) {
   console.warn('Uyarı: DATABASE_URL tanımlı değil. Veritabanı mock modunda çalışıyor.');
-  module.exports.hasDatabase = false;
-  pool = createMockPool();
+  activePool = createMockPool();
 } else {
   try {
     const local = /localhost|127\.0\.0\.1|\?host=\//.test(url);
-    pool = new Pool({
+    const isProd = Boolean(process.env.RENDER || process.env.NODE_ENV === 'production');
+    activePool = new Pool({
       connectionString: url,
       max: Number(process.env.PG_POOL_SIZE || 10),
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 10_000,
+      connectionTimeoutMillis: isProd ? 10_000 : 4_000,
       statement_timeout: 15_000,
       ssl: local || process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
     });
-    pool.on('error', error => console.error('Veritabanı boşta bağlantı hatası:', error.message));
+    activePool.on('error', error => console.error('Veritabanı boşta bağlantı hatası:', error.message));
   } catch (error) {
     console.warn('Veritabanı havuzu başlatılamadı; mock aktif:', error.message);
-    pool = createMockPool();
+    activePool = createMockPool();
+    mockFallback = true;
   }
 }
-module.exports.hasDatabase = !!url;
+
+const pool = {
+  query: (...args) => activePool.query(...args),
+  connect: (...args) => activePool.connect(...args),
+  end: (...args) => activePool.end(...args),
+};
+
+function activateMockFallback() {
+  if (mockFallback) return;
+  mockFallback = true;
+  const oldPool = activePool;
+  activePool = createMockPool();
+  if (oldPool && typeof oldPool.end === 'function') {
+    oldPool.end().catch(() => {});
+  }
+}
+
+const isMock = () => !url || mockFallback;
 
 const tenantContext = new AsyncLocalStorage();
 const schemaPattern = /^(public|tenant_[a-f0-9]{20})$/;
@@ -152,4 +171,7 @@ async function migrateTenantSchema(schema) {
   }
 }
 
-module.exports = { q, tx, migrate, migrateTenantSchema, withTenant, currentTenantSchema, pool, hasDatabase: !!url };
+module.exports = {
+  q, tx, migrate, migrateTenantSchema, withTenant, currentTenantSchema,
+  pool, hasDatabase: !!url, activateMockFallback, isMock,
+};

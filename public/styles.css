@@ -4084,3 +4084,159 @@ a.stat-link .stat-value{color:var(--brand)!important}
 }
 .fx-off .cap-card,.fx-off .bio-bar b{transition:none!important}
 
+/* ==========================================================================
+   KİMYA 3D HUD & SİTE GENELİ ARAYÜZ CİLASI
+   - Sol altta kompakt ve okunaklı tartı/ölçüm kartı (.chem3d-lcd)
+   - Sağ altta çakışmayan yön tuşları (.chem3d-pad)
+   - 4 sekme (.c3d-tabs--4) metin taşması ve yapışma düzeltmesi
+   - Site genelinde sade, dengeli kart, başlık, tablo ve buton hiyerarşisi
+   ========================================================================== */
+.c3d-top{background:var(--surface)!important;padding:12px 16px}
+.c3d-top::after{content:none!important;display:none!important}
+.c3d-title strong{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:currentColor!important;color:var(--ink)!important;font-size:17px}
+.c3d-body{grid-template-columns:minmax(296px,332px) minmax(0,1fr);gap:16px}
+.c3d-tabs--4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px}
+.c3d-tabs--4 .c3d-tab{font-size:11.5px;padding:8px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.chem3d-stage{height:min(660px,74vh);min-height:420px;border-radius:var(--r-lg,16px)}
+
+/* Sol alt kompakt tartı / ölçüm kartı */
+.chem3d-lcd{
+  left:14px!important;right:auto!important;bottom:14px!important;
+  min-width:168px!important;max-width:218px!important;padding:9px 12px!important;border-radius:12px!important;
+  background:rgba(16,24,21,.92)!important;color:#eef5f1!important;
+  border:1px solid rgba(125,220,180,.30)!important;
+  box-shadow:0 10px 26px -12px rgba(0,0,0,.6)!important;
+}
+.chem3d-lcd-title{font-size:10px!important;letter-spacing:.09em!important;text-transform:uppercase;color:#a3c6b5!important;opacity:1!important}
+.chem3d-lcd-val{font-size:19px!important;line-height:1.25!important;font-weight:700!important;margin:2px 0 3px!important;color:#82f2ba!important;text-shadow:none!important;font-variant-numeric:tabular-nums}
+.chem3d-lcd-info{font-size:11.5px!important;line-height:1.35!important;color:#d1e3da!important;opacity:1!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Sağ alt yön tuşları ve alt orta ipucu (çakışma sıfır) */
+.chem3d-pad{left:auto!important;right:14px!important;bottom:14px!important;gap:4px!important}
+.chem3d-pad-row{gap:4px!important}
+.chem3d-pad button{width:36px!important;height:36px!important;border-radius:9px!important;font-size:13px!important;background:rgba(16,24,21,.82)!important;border:1px solid rgba(255,255,255,.22)!important}
+.chem3d-hint{
+  bottom:14px!important;left:236px!important;right:142px!important;transform:none!important;
+  width:fit-content!important;max-width:calc(100% - 382px)!important;margin:0 auto!important;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  padding:5px 12px!important;font-size:12px!important;border-radius:var(--r-pill)!important;
+  background:rgba(16,24,21,.84)!important;border:1px solid rgba(255,255,255,.16)!important;
+}
+.chem3d-held{left:14px!important;top:12px!important;max-width:220px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:5px 11px!important;font-size:12.5px!important;border-radius:10px!important}
+.chem3d-msg-hud{top:12px!important;right:14px!important;left:auto!important;transform:none!important;max-width:min(380px,calc(100% - 260px))!important;text-align:left!important;padding:6px 14px!important;font-size:13px!important;border-radius:10px!important}
+
+@media (max-width:1000px){
+  .c3d-body{grid-template-columns:1fr}
+  .chem3d-hint{max-width:calc(100% - 320px)!important}
+}
+@media (max-width:600px){
+  .c3d-tabs--4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chem3d-lcd{max-width:180px!important;min-width:140px!important;padding:7px 10px!important}
+  .chem3d-lcd-val{font-size:16px!important}
+  .chem3d-hint{display:none}
+  .chem3d-pad button{width:44px!important;height:44px!important}
+}
+
+/* Site geneli UI rafinmanı */
+.kicker{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--r-xs);
+  background:var(--brand-soft);color:var(--brand);font:700 11px/1.2 var(--f-body);letter-spacing:.1em;text-transform:uppercase;
+}
+.kicker::before{content:none!important;display:none!important}
+.eyebrow::before{width:14px;height:2px;background:var(--brand);opacity:.75}
+.topbar{height:64px}
+.public-top{padding:11px clamp(18px,4vw,56px)}
+.sidebar{gap:16px;padding:20px 14px 16px}
+.nav-item{min-height:42px;border-radius:10px}
+.stat{min-height:128px!important;padding:18px 20px!important}
+.stat-value{margin-top:12px;font-size:clamp(26px,2.4vw,32px)}
+.content>.page-head{margin-bottom:24px;padding-bottom:16px}
+.btn,.icon-btn{transition:transform .16s var(--ease),box-shadow .16s ease,border-color .16s ease,background-color .16s ease,color .16s ease!important}
+.btn::before{display:none}
+.table th{padding:12px 16px}
+.table td{padding:13px 16px}
+[data-theme=dark] .c3d-pill--flame.on{background:color-mix(in srgb,#ff7a1a 22%,var(--surface));color:#ffb37a}
+[data-theme=dark] .chem3d-msg.ok,[data-theme=dark] .c3d-banner.ok{background:var(--ok-bg);color:var(--ok)}
+[data-theme=dark] .chem3d-msg.warn,[data-theme=dark] .c3d-banner.warn{background:var(--warn-bg);color:var(--warn)}
+[data-theme=dark] .chem3d-checklist li.done{color:var(--ok)}
+[data-theme=dark] .chem3d-log li.ok{color:var(--ok)}
+[data-theme=dark] .chem3d-log li.warn{color:var(--warn)}
+
+/* ==========================================================================
+   KİMYA 3D STÜDYO & GERÇEKÇİ EKİPMAN ARAYÜZÜ (v12)
+   ========================================================================== */
+.c3d-badge{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
+  background:var(--brand-soft);color:var(--brand);border:1px solid color-mix(in srgb,var(--brand) 28%,transparent);
+}
+.c3d-badge svg{width:20px;height:20px}
+.c3d-body{grid-template-columns:minmax(310px,348px) minmax(0,1fr);gap:18px}
+.chem3d-stage{height:min(700px,76vh);min-height:440px;border-radius:var(--r-lg,16px)}
+
+/* Malzeme kartları: 3 sütun ferah düzen + kimyasal renk ikonu */
+.c3d-panel .material-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.c3d-panel .material-btn{min-height:74px;padding:9px 6px;border-radius:12px;gap:6px;border:1px solid var(--line);background:var(--surface)}
+.c3d-panel .material-btn:hover{border-color:color-mix(in srgb,var(--brand) 48%,var(--line));box-shadow:var(--sh-2)}
+.c3d-panel .material-btn.active{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 20%,transparent)}
+.m-icon--reagent{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.m-icon--reagent svg{width:20px;height:20px}
+.material-btn.active .m-icon--reagent{background:var(--surface);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 42%,transparent)}
+.m-icon--tool{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--line);font-size:17px}
+.c3d-panel .material-btn .m-name{font-size:11px;font-weight:600;color:var(--ink-2);line-height:1.22}
+
+/* Makine SVG ikonları */
+.c3d-m-ico{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--brand) 22%,transparent)}
+.c3d-m-ico svg{width:20px;height:20px}
+.c3d-machine-btn{padding:11px 12px;border-radius:12px;background:var(--surface)}
+
+/* Gerçekçi PPE (Ekipman) kartları */
+.c3d-ppe-summary{
+  padding:11px 13px;border-radius:12px;margin-bottom:10px;
+  border:1px solid var(--line);background:var(--surface-2);
+  display:grid;gap:3px;transition:background-color .2s ease,border-color .2s ease;
+}
+.c3d-ppe-summary strong{font-size:13px;color:var(--ink)}
+.c3d-ppe-summary small{font-size:11.5px;color:var(--muted);line-height:1.38}
+.c3d-ppe-summary.ready{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 34%,transparent)}
+.c3d-ppe-summary.ready strong{color:var(--ok)}
+.c3d-ppe-list{display:grid;gap:9px}
+.c3d-ppe-card{
+  display:grid!important;grid-template-columns:64px minmax(0,1fr)!important;align-items:center!important;gap:12px!important;
+  width:100%;min-height:84px!important;padding:11px 12px!important;text-align:left!important;
+  border-radius:14px!important;border:1px solid var(--line)!important;
+  background:var(--surface)!important;transition:transform .16s var(--ease),border-color .18s ease,background-color .18s ease,box-shadow .18s ease!important;
+}
+.c3d-ppe-card:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--brand) 50%,var(--line))!important;box-shadow:var(--sh-2)}
+.c3d-ppe-card.worn{border-color:var(--ok)!important;background:var(--ok-bg)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 25%,transparent)!important}
+.c3d-ppe-art{
+  width:64px;height:64px;border-radius:12px;display:grid;place-items:center;
+  background:var(--surface-2);border:1px solid var(--line);padding:6px;
+}
+.c3d-ppe-card.worn .c3d-ppe-art{background:var(--surface);border-color:color-mix(in srgb,var(--ok) 38%,transparent)}
+.c3d-ppe-svg{width:50px;height:50px;display:block}
+.c3d-ppe-copy{display:grid;gap:3px;min-width:0}
+.c3d-ppe-copy strong{font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.2}
+.c3d-ppe-copy small{font-size:11.5px;color:var(--muted);line-height:1.35}
+.c3d-ppe-state{
+  display:inline-flex;align-items:center;width:fit-content;margin-top:2px;
+  padding:3px 8px;border-radius:999px;font:600 10.5px/1.2 var(--f-body);
+  background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line);
+}
+.c3d-ppe-card.worn .c3d-ppe-state{background:color-mix(in srgb,var(--ok) 14%,var(--surface));color:var(--ok);border-color:color-mix(in srgb,var(--ok) 34%,transparent)}
+
+/* Aktif kamera preset butonu */
+.c3d-view-btn.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+.c3d-view-btn.active:hover{background:var(--brand);color:#fff}
+
+[data-theme=dark] .c3d-panel .material-btn{background:var(--surface-2)}
+[data-theme=dark] .c3d-ppe-card{background:var(--surface-2)!important}
+[data-theme=dark] .c3d-ppe-card.worn{background:var(--ok-bg)!important}
+[data-theme=dark] .c3d-ppe-art{background:var(--surface)}
+
+@media (max-width:1000px){
+  .c3d-body{grid-template-columns:1fr}
+  .chem3d-stage{height:64vh;min-height:360px}
+}
+@media (max-width:600px){
+  .c3d-panel .material-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

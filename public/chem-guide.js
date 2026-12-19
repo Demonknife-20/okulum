@@ -94,6 +94,42 @@ export const GUIDES = {
       { id: 'tabaka', text: 'Yağın suyun üstünde tabaka oluşturduğunu gözleyin.', check: s => anyTube(s, t => t.contents.includes('su') && t.contents.includes('yag')) },
     ],
   },
+  cokme_sari: {
+    title: 'Gümüş iyodür çökelmesi (AgNO₃ + KI)',
+    summary: 'İki berrak çözeltiyi karıştırıp parlak sarı AgI çökeltisi oluşumunu ve santrifüjle ayrışmasını izleyin.',
+    steps: [
+      { id: 'ekipman', text: 'Gözlük ve eldiveni giyin.', check: s => hasWorn(s, 'gozluk') && hasWorn(s, 'eldiven') },
+      { id: 'ag', text: 'Bir tüpe gümüş nitrat (AgNO₃) ekleyin.', check: s => anyTube(s, t => t.contents.includes('gumus_nitrat')) },
+      { id: 'ki', text: 'Aynı tüpe potasyum iyodür (KI) ekleyin.', check: s => anyTube(s, t => t.contents.includes('gumus_nitrat') && t.contents.includes('potasyum_iyodur')) },
+    ],
+  },
+  kan_kirmizi: {
+    title: 'Demir(III) tiyosiyanat kompleksi',
+    summary: 'FeCl₃ ve KSCN çözeltilerini birleştirip kan kırmızısı kompleksi UV-Vis spektrofotometrede inceleyin.',
+    steps: [
+      { id: 'ekipman', text: 'Gözlük ve eldiveni giyin.', check: s => hasWorn(s, 'gozluk') && hasWorn(s, 'eldiven') },
+      { id: 'fe', text: 'Bir tüpe Demir(III) klorür (FeCl₃) dökün.', check: s => anyTube(s, t => t.contents.includes('demir3_klorur')) },
+      { id: 'kscn', text: 'Aynı tüpe Potasyum tiyosiyanat (KSCN) ekleyin.', check: s => anyTube(s, t => t.contents.includes('demir3_klorur') && t.contents.includes('tiyosiyanat')) },
+    ],
+  },
+  bakir_kompleks: {
+    title: 'Bakır(II) – amonyak renk değişimi',
+    summary: 'Açık mavi CuSO₄ çözeltisine amonyak (NH₃) ekleyerek derin lacivert kompleks oluşumunu gözleyin.',
+    steps: [
+      { id: 'ekipman', text: 'Gözlük, eldiven ve önlüğü giyin.', check: s => ['gozluk', 'eldiven', 'onluk'].every(k => hasWorn(s, k)) },
+      { id: 'cu', text: 'Bir tüpe Bakır(II) sülfat (CuSO₄) dökün.', check: s => anyTube(s, t => t.contents.includes('bakir_sulfat')) },
+      { id: 'nh3', text: 'Aynı tüpe Amonyak (NH₃) ekleyin.', check: s => anyTube(s, t => t.contents.includes('bakir_sulfat') && t.contents.includes('amonyak')) },
+    ],
+  },
+  sirke_soda: {
+    title: 'Asetik asit ve sodyum bikarbonat',
+    summary: 'Sirke (CH₃COOH) ile sodyum bikarbonatı (NaHCO₃) karıştırıp hızlı CO₂ çıkışını gözleyin.',
+    steps: [
+      { id: 'ekipman', text: 'Gözlük ve eldiveni giyin.', check: s => hasWorn(s, 'gozluk') && hasWorn(s, 'eldiven') },
+      { id: 'sirke', text: 'Bir tüpe Asetik asit (CH₃COOH) dökün.', check: s => anyTube(s, t => t.contents.includes('sirke')) },
+      { id: 'soda', text: 'Aynı tüpe Sodyum bikarbonat (NaHCO₃) ekleyin.', check: s => anyTube(s, t => t.contents.includes('sirke') && t.contents.includes('kabartma_tozu')) },
+    ],
+  },
 };
 
 // Verilen deneyde ilk tamamlanmamış adımı ve tamamlanan adım sayısını döndürür

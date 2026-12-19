@@ -17,34 +17,47 @@ import {
   POUR_AMOUNT, CAPACITY_ML, fillFraction, amountsMixture,
 } from './chemistry.js';
 
-const SHELF_KEYS = ['su', 'asit', 'baz', 'fenolftalein', 'toz', 'tuz', 'efervesan', 'kagit', 'kibrit', 'tripod', 'termometre', 'tup', 'cimbiz', 'radyasyon', 'etanol', 'yag', 'permanganat', 'bakir_sulfat', 'cinko_toz', 'kalsiyum_karbonat', 'pipet', 'buret', 'balon'];
+const SHELF_KEYS = [
+  'su', 'asit', 'baz', 'fenolftalein', 'etanol', 'yag', 'permanganat', 'bakir_sulfat', 'gumus_nitrat', 'potasyum_iyodur', 'demir3_klorur',
+  'tiyosiyanat', 'hidrojen_peroksit', 'sirke', 'amonyak', 'toz', 'tuz', 'efervesan', 'kabartma_tozu', 'kalsiyum_karbonat', 'cinko_toz', 'kagit',
+  'kibrit', 'tripod', 'termometre', 'tup', 'pipet', 'buret', 'balon', 'cimbiz', 'radyasyon',
+];
 const PPE_KEYS = ['eldiven', 'gozluk', 'onluk'];
-const ICONS = { pipet: '💉', buret: '🧪', balon: '⚗️', etanol: '🍶', yag: '🫒', permanganat: '🟣', bakir_sulfat: '🔵', cinko_toz: '⚙️', kalsiyum_karbonat: '🦴', su: '💧', asit: '🧪', baz: '🧫', fenolftalein: '🩷', toz: '⚪', tuz: '🧂', efervesan: '💊', kagit: '📄', kibrit: '🔥', tripod: '🔺', termometre: '🌡️', tup: '🧪', cimbiz: '🥢', radyasyon: '☢️', eldiven: '🧤', gozluk: '🥽', onluk: '🥼' };
-export const CHEM3D_MATERIALS = [...SHELF_KEYS, ...PPE_KEYS].map(key => ({ key, name: SUBSTANCES[key].name, icon: ICONS[key], color: SUBSTANCES[key].color, tool: Boolean(SUBSTANCES[key].tool) }));
+const ICONS = {
+  pipet: '💉', buret: '🧪', balon: '⚗️', etanol: '🍶', yag: '🫒', permanganat: '🟣', bakir_sulfat: '🔵',
+  cinko_toz: '⚙️', kalsiyum_karbonat: '🦴', gumus_nitrat: '🥈', potasyum_iyodur: '🟡', demir3_klorur: '🟠',
+  tiyosiyanat: '🩸', hidrojen_peroksit: '🫧', kabartma_tozu: '🧂', sirke: '🍋', amonyak: '💨',
+  su: '💧', asit: '🧪', baz: '🧫', fenolftalein: '🩷', toz: '⚪', tuz: '🧂', efervesan: '💊', kagit: '📄',
+  kibrit: '🔥', tripod: '🔺', termometre: '🌡️', tup: '🧪', cimbiz: '🥢', radyasyon: '☢️',
+  eldiven: '🧤', gozluk: '🥽', onluk: '🥼',
+};
+export const CHEM3D_MATERIALS = [...SHELF_KEYS, ...PPE_KEYS].map(key => ({ key, name: SUBSTANCES[key].name, icon: ICONS[key] || '🧪', color: SUBSTANCES[key].color, tool: Boolean(SUBSTANCES[key].tool) }));
 
 const TOP = 0.9;
-const TABLE = { hx: 1.3, hz: 0.6 };
-const LEFT_BENCH = { x: -2.5, z: -0.4, hx: 0.45, hz: 0.9 };
-const RIGHT_BENCH = { x: 2.5, z: -0.4, hx: 0.45, hz: 0.9 };
-const BURNER_POS = [0, 0.02];
-const HEAT_RANGE = 0.28;
-const STIRRER_POS = [-0.46, 0.28];
-const PH_POS = [0.46, 0.28];
-const CENTRIFUGE_POS = [2.5, -0.72];
-const SPECTRO_POS = [2.5, 0.12];
-const DISTILLER_POS = [-2.5, -0.58];
-const EXTRACTOR_POS = [-2.5, 0.22];
-const SINK_POS = [-2.9, -2.5];
-const TUBE_START = [[-0.82, -0.16], [0.82, -0.16], [0, -0.36]];
+const TABLE = { hx: 2.65, hz: 0.94 };
+const LEFT_BENCH = { x: -5.95, z: -0.3, hx: 0.72, hz: 1.85 };
+const RIGHT_BENCH = { x: 5.95, z: -0.3, hx: 0.72, hz: 1.85 };
+const BURNER_POS = [0, 0.04];
+const HEAT_RANGE = 0.30;
+const STIRRER_POS = [-1.08, 0.40];
+const PH_POS = [1.08, 0.40];
+const CENTRIFUGE_POS = [5.95, -1.15];
+const SPECTRO_POS = [5.95, 0.78];
+const DISTILLER_POS = [-5.95, -1.15];
+const EXTRACTOR_POS = [-5.95, 0.78];
+const SINK_POS = [-6.2, -4.95];
+const TUBE_START = [[-1.65, -0.34], [1.65, -0.34], [0, -0.52]];
 const MAX_TUBES = 5;
 const CONTENT_H = 0.36;
 const MAX_PARTICLES = 460;
 const MAX_CONTENTS = 3;
-const SHELF_Y = [0.95, 1.3, 1.65, 2.0, 2.35];
-const SHELF_X = [-2.4, -1.2, 0, 1.2, 2.4];
-const PLAYER_SPEED = 1.95;
-const ROOM = { minX: -3.65, maxX: 3.65, minZ: -3.05, maxZ: 3.4 };
-const BOX_POS = [1.02, 0.32];
+const SHELF_COLS = 11;
+const SHELF_Y = [1.12, 1.48, 1.84];
+const SHELF_X = Array.from({ length: SHELF_COLS }, (_, i) => Number(((i - 5) * 0.94).toFixed(2)));
+const SHELF_Z = -5.45;
+const PLAYER_SPEED = 2.6;
+const ROOM = { minX: -7.1, maxX: 7.1, minZ: -4.95, maxZ: 7.2 };
+const BOX_POS = [2.05, 0.40];
 const BOX_ITEMS = ['Ra', 'U', 'Po', 'Th'];
 const FX = {
   steam: { color: 0xffffff, rate: 18, vy: 0.9, spread: 0.08, life: 2.0, y: 0.42 },
@@ -53,11 +66,12 @@ const FX = {
 };
 
 const CAM_PRESETS = {
-  bench: { x: 0, z: 2.15, yaw: 0, pitch: -0.22, label: 'Ana tezgah' },
-  machines_l: { x: -1.15, z: 0.45, yaw: 1.2, pitch: -0.22, label: 'Damıtma & Aspiratör' },
-  machines_r: { x: 1.15, z: 0.45, yaw: -1.2, pitch: -0.22, label: 'Santrifüj & Spektro' },
-  board: { x: -1.55, z: 0.15, yaw: Math.PI / 2, pitch: -0.02, label: 'Periyodik tablo' },
-  ppe: { x: 1.6, z: 0.1, yaw: -Math.PI / 2, pitch: -0.04, label: 'Güvenlik askısı' },
+  bench: { x: 0, z: 3.75, yaw: 0, pitch: -0.11, label: 'Ana tezgah' },
+  shelves: { x: 0, z: -2.0, yaw: 0, pitch: -0.01, label: 'Reaktif rafları' },
+  machines_l: { x: -3.25, z: 0.75, yaw: 1.25, pitch: -0.16, label: 'Damıtma & Aspiratör' },
+  machines_r: { x: 3.25, z: 0.75, yaw: -1.25, pitch: -0.16, label: 'Santrifüj & Spektro' },
+  board: { x: -3.35, z: -0.3, yaw: Math.PI / 2, pitch: -0.01, label: 'Periyodik tablo' },
+  ppe: { x: 4.55, z: -0.3, yaw: -Math.PI / 2, pitch: -0.04, label: 'Güvenlik askısı' },
 };
 
 // Cihaza göre kalite: telefon ve zayıf donanımda piksel oranı ve gölge düşürülür
@@ -129,17 +143,31 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   });
 
   // ---------- Işık ----------
-  scene.add(new THREE.HemisphereLight(0xf6fbfa, 0x867c72, 0.9));
-  const sun = new THREE.DirectionalLight(0xfff9f0, 0.88);
-  sun.position.set(2.4, 5.2, 3.2);
+  scene.add(new THREE.HemisphereLight(0xf6fbfa, 0x867c72, 0.92));
+  const sun = new THREE.DirectionalLight(0xfff9f0, 0.9);
+  sun.position.set(4.2, 7.2, 5.2);
   sun.castShadow = !softwareGl && quality.shadows;
   sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.025;
+  if (sun.shadow.camera) {
+    sun.shadow.camera.left = -10.5;
+    sun.shadow.camera.right = 10.5;
+    sun.shadow.camera.top = 10.5;
+    sun.shadow.camera.bottom = -10.5;
+    sun.shadow.camera.near = 0.5;
+    sun.shadow.camera.far = 28;
+    sun.shadow.camera.updateProjectionMatrix?.();
+  }
   scene.add(sun);
-  const wingLightL = new THREE.PointLight(0xb2ebf2, 0.45, 4.5);
-  wingLightL.position.set(-2.5, 2.3, -0.4);
+  const shelfLight = new THREE.PointLight(0xfff8ed, 1.0, 11.0);
+  shelfLight.position.set(0, 2.85, -4.1);
+  scene.add(shelfLight);
+  const wingLightL = new THREE.PointLight(0xb2ebf2, 0.65, 8.5);
+  wingLightL.position.set(-5.95, 2.85, -0.3);
   scene.add(wingLightL);
-  const wingLightR = new THREE.PointLight(0xdcedc8, 0.45, 4.5);
-  wingLightR.position.set(2.5, 2.3, -0.4);
+  const wingLightR = new THREE.PointLight(0xdcedc8, 0.65, 8.5);
+  wingLightR.position.set(5.95, 2.85, -0.3);
   scene.add(wingLightR);
   const flameLight = new THREE.PointLight(0xff8a2b, 0, 2.4);
   scene.add(flameLight);
@@ -329,30 +357,54 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     return g;
   };
 
-  // ---------- Mimari Laboratuvar Odası ----------
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 9.2), floorMat);
+  // ---------- Mimari Laboratuvar Odası (16.4 × 14.4 m ferah laboratuvar) ----------
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16.8, 14.8), floorMat);
   floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0, 1.2);
   floor.receiveShadow = true;
   scene.add(floor);
-  addBox(9.2, 3.25, 0.12, 0, 1.62, -3.72, plasterMat);
-  addBox(0.12, 3.25, 9.2, -4.22, 1.62, 0, plasterMat);
-  addBox(0.12, 3.25, 9.2, 4.22, 1.62, 0, plasterMat);
-  addBox(9.2, 0.12, 9.2, 0, 3.25, 0, plasterMat);
+  addBox(16.8, 4.25, 0.14, 0, 2.125, -6.05, plasterMat);
+  addBox(0.14, 4.25, 14.8, -8.2, 2.125, 1.2, plasterMat);
+  addBox(0.14, 4.25, 14.8, 8.2, 2.125, 1.2, plasterMat);
+  addBox(16.8, 0.14, 14.8, 0, 4.25, 1.2, plasterMat);
 
-  // Tavan LED armatürleri
-  [-1.7, 0, 1.7].forEach(lx => {
-    addBox(0.24, 0.04, 2.2, lx, 3.16, -0.3, darkMetalMat);
-    addMesh(new THREE.PlaneGeometry(0.18, 2.1), new THREE.MeshBasicMaterial({ color: 0xf4fbf8 }), lx, 3.135, -0.3).rotation.x = Math.PI / 2;
+  // Tavan LED armatürleri (geniş salon için homojen aydınlatma)
+  [-4.6, 0, 4.6].forEach(lx => {
+    [-2.3, 1.9].forEach(lz => {
+      addBox(0.28, 0.04, 2.6, lx, 4.14, lz, darkMetalMat);
+      addMesh(new THREE.PlaneGeometry(0.22, 2.5), new THREE.MeshBasicMaterial({ color: 0xf6fcf9 }), lx, 4.115, lz).rotation.x = Math.PI / 2;
+    });
   });
 
-  // Arka duvar fayans bandı & malzeme rafları
-  addBox(6.2, 2.2, 0.03, 0, 1.75, -3.64, std(0xdbe8e2, { roughness: 0.4 }));
-  SHELF_Y.forEach(y => {
-    addBox(5.6, 0.05, 0.5, 0, y, -3.4, woodMat);
-    addBox(5.6, 0.02, 0.02, 0, y + 0.035, -3.16, steelMat);
+  // Arka duvar fayans bandı & göz hizasında geniş reaktif rafları
+  addBox(11.6, 2.15, 0.03, 0, 1.68, -5.96, std(0xd7e6df, { roughness: 0.36 }));
+  SHELF_Y.forEach((y, rowIdx) => {
+    addBox(10.8, 0.055, 0.56, 0, y, SHELF_Z, woodMat);
+    addBox(10.8, 0.018, 0.02, 0, y + 0.04, SHELF_Z + 0.26, steelMat);
+    const strip = document.createElement('canvas');
+    strip.width = 1024;
+    strip.height = 48;
+    const sctx = strip.getContext('2d');
+    sctx.fillStyle = '#1b3129';
+    sctx.fillRect(0, 0, 1024, 48);
+    sctx.fillStyle = '#a7f0cb';
+    sctx.font = 'bold 17px system-ui, sans-serif';
+    sctx.textAlign = 'center';
+    for (let c = 0; c < SHELF_COLS; c += 1) {
+      const k = SHELF_KEYS[rowIdx * SHELF_COLS + c];
+      if (!k) continue;
+      const sub = SUBSTANCES[k];
+      const lbl = sub.formula && sub.formula !== '—' ? sub.formula.split(' ')[0] : sub.name.split(' ')[0];
+      const px = ((c + 0.5) / SHELF_COLS) * 1024;
+      sctx.fillText(lbl, px, 30);
+    }
+    const stripTex = new THREE.CanvasTexture(strip);
+    stripTex.colorSpace = THREE.SRGBColorSpace;
+    extraTextures.push(stripTex);
+    addMesh(new THREE.PlaneGeometry(10.4, 0.052), new THREE.MeshBasicMaterial({ map: stripTex }), 0, y, SHELF_Z + 0.285);
   });
 
-  // Ana deney masası: epoksi tezgah + meşe alt dolaplar + çekmece kulpları
+  // Ana deney masası: geniş epoksi tezgah + meşe alt dolaplar + çekmece kulpları
   const buildBench = (cx, cz, hx, hz, cabinets = 3) => {
     addBox(hx * 2, 0.07, hz * 2, cx, TOP - 0.035, cz, epoxyMat);
     addBox(hx * 2 + 0.02, 0.03, hz * 2 + 0.02, cx, TOP - 0.075, cz, woodMat);
@@ -367,17 +419,17 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       addBox(0.12, 0.018, 0.02, dx, TOP - 0.22, cz + bodyD / 2 + 0.026, steelMat);
     }
   };
-  buildBench(0, 0, TABLE.hx, TABLE.hz, 4);
-  buildBench(LEFT_BENCH.x, LEFT_BENCH.z, LEFT_BENCH.hx, LEFT_BENCH.hz, 2);
-  buildBench(RIGHT_BENCH.x, RIGHT_BENCH.z, RIGHT_BENCH.hx, RIGHT_BENCH.hz, 2);
+  buildBench(0, 0, TABLE.hx, TABLE.hz, 6);
+  buildBench(LEFT_BENCH.x, LEFT_BENCH.z, LEFT_BENCH.hx, LEFT_BENCH.hz, 4);
+  buildBench(RIGHT_BENCH.x, RIGHT_BENCH.z, RIGHT_BENCH.hx, RIGHT_BENCH.hz, 4);
 
   // Paslanmaz tüp standı (ana masadaki tüpler için)
   const tubeRackGroup = new THREE.Group();
-  tubeRackGroup.position.set(0, TOP, -0.36);
-  addBox(0.56, 0.025, 0.2, 0, 0.012, 0, steelMat, tubeRackGroup);
-  addBox(0.025, 0.24, 0.025, -0.25, 0.12, 0, steelMat, tubeRackGroup);
-  addBox(0.025, 0.24, 0.025, 0.25, 0.12, 0, steelMat, tubeRackGroup);
-  addBox(0.56, 0.015, 0.18, 0, 0.23, 0, steelMat, tubeRackGroup);
+  tubeRackGroup.position.set(0, TOP, -0.52);
+  addBox(0.72, 0.025, 0.22, 0, 0.012, 0, steelMat, tubeRackGroup);
+  addBox(0.025, 0.24, 0.025, -0.33, 0.12, 0, steelMat, tubeRackGroup);
+  addBox(0.025, 0.24, 0.025, 0.33, 0.12, 0, steelMat, tubeRackGroup);
+  addBox(0.72, 0.015, 0.20, 0, 0.23, 0, steelMat, tubeRackGroup);
   scene.add(tubeRackGroup);
 
   // Evye ve Kuğu Boyunlu Musluk (soğutma / yıkama istasyonu)
@@ -436,16 +488,22 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   });
   const boardTex = new THREE.CanvasTexture(boardCanvas);
   boardTex.colorSpace = THREE.SRGBColorSpace;
+  boardTex.anisotropy = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 4);
   extraTextures.push(boardTex);
+  const boardH = 6.2 * (BOARD_H / BOARD_W);
+  const boardFrame = addBox(0.04, boardH + 0.18, 6.38, -8.09, 1.88, -0.3, darkMetalMat);
+  boardFrame.castShadow = false;
+  boardFrame.receiveShadow = false;
   const board = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.8, 4.8 * (BOARD_H / BOARD_W)),
-    new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.6 })
+    new THREE.PlaneGeometry(6.2, boardH),
+    new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.58, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
   );
-  board.position.set(-4.13, 1.72, 0);
+  board.position.set(-8.03, 1.88, -0.3);
   board.rotation.y = Math.PI / 2;
+  board.castShadow = false;
+  board.receiveShadow = false;
   board.userData = { kind: 'board' };
   scene.add(board);
-  addBox(0.04, 4.8 * (BOARD_H / BOARD_W) + 0.14, 4.94, -4.15, 1.72, 0, darkMetalMat);
 
   const elementAtUv = uv => {
     const px = uv.x * BOARD_W;
@@ -465,14 +523,14 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     return null;
   };
 
-  // ---------- Raftaki malzemeler ----------
+  // ---------- Raftaki malzemeler (3 sıra × 11 sütun, göz hizasında) ----------
   const bottles = [];
   SHELF_KEYS.forEach((key, i) => {
-    const row = Math.floor(i / 5);
-    const col = i % 5;
+    const row = Math.floor(i / SHELF_COLS);
+    const col = i % SHELF_COLS;
     const s = SUBSTANCES[key];
     const group = itemModel(key);
-    group.position.set(SHELF_X[col], SHELF_Y[row] + (s.tool ? 0 : 0.13), -3.4);
+    group.position.set(SHELF_X[col], SHELF_Y[row] + (s.tool ? 0.03 : 0.15), SHELF_Z);
     group.userData = { kind: 'bottle', key };
     scene.add(group);
     bottles.push(group);
@@ -480,14 +538,14 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
 
   // ---------- Dijital tartı (masada) ----------
   const balance = new THREE.Group();
-  addMesh(roundedBox(0.3, 0.036, 0.24), labWhiteMat, 0, 0.018, 0, balance);
-  addMesh(roundedBox(0.22, 0.012, 0.18), steelMat, 0, 0.042, -0.01, balance);
-  const balanceScreen = makeScreenPanel(0.14, 0.042);
+  addMesh(roundedBox(0.32, 0.036, 0.26), labWhiteMat, 0, 0.018, 0, balance);
+  addMesh(roundedBox(0.24, 0.012, 0.19), steelMat, 0, 0.042, -0.01, balance);
+  const balanceScreen = makeScreenPanel(0.15, 0.045);
   balanceScreen.draw('TARTI', '0.00 g', '#82f5b1', 'Hazır');
-  balanceScreen.mesh.position.set(0, 0.037, 0.092);
+  balanceScreen.mesh.position.set(0, 0.039, 0.102);
   balanceScreen.mesh.rotation.x = -0.35;
   balance.add(balanceScreen.mesh);
-  balance.position.set(-0.98, TOP, 0.3);
+  balance.position.set(-2.05, TOP, 0.42);
   balance.userData = { kind: 'balance' };
   scene.add(balance);
 
@@ -673,38 +731,76 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   extractor.userData = { kind: 'extractor' };
   scene.add(extractor);
 
-  // ---------- Koruyucu ekipman askısı (sağ duvar) ----------
+  // ---------- Koruyucu ekipman askısı (sağ duvar, gerçekçi 3D ekipman) ----------
   const rack = new THREE.Group();
-  rack.position.set(4.12, 1.4, 0);
+  rack.position.set(8.04, 1.48, -0.3);
   rack.rotation.y = -Math.PI / 2;
   scene.add(rack);
-  addBox(1.6, 0.06, 0.25, 0, 0.6, 0, 0x8d6e63, rack);
+  addBox(2.3, 0.08, 0.24, 0, 0.62, 0, 0x8d6e63, rack);
+  [-0.72, 0, 0.72].forEach(px => addMesh(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 12), steelMat, px, 0.62, 0.11, rack).rotation.x = Math.PI / 2);
   const ppeItems = {};
+
+  // Gerçekçi nitril eldiven çifti (manşet, avuç, başparmak ve 4 parmak)
   const gloves = new THREE.Group();
-  addBox(0.12, 0.2, 0.05, -0.12, 0, 0, 0x42a5f5, gloves);
-  addBox(0.12, 0.2, 0.05, 0.12, 0, 0, 0x42a5f5, gloves);
-  gloves.position.set(-0.5, 0.95, 0.05);
+  const nitrileBlue = new THREE.MeshStandardMaterial({ color: 0x2b8be6, roughness: 0.42, metalness: 0.05 });
+  [-0.12, 0.12].forEach((gx, idx) => {
+    const gSide = idx === 0 ? -1 : 1;
+    const gOne = new THREE.Group();
+    gOne.position.set(gx, 0, 0);
+    addMesh(new THREE.CylinderGeometry(0.044, 0.048, 0.075, 16), nitrileBlue, 0, 0.08, 0, gOne);
+    addMesh(roundedBox(0.088, 0.11, 0.026), nitrileBlue, 0, 0, 0, gOne);
+    for (let f = 0; f < 4; f += 1) {
+      addMesh(new THREE.CylinderGeometry(0.0085, 0.0095, 0.068 - Math.abs(f - 1.5) * 0.008, 10), nitrileBlue, (f - 1.5) * 0.021, -0.082, 0, gOne);
+    }
+    const thumb = addMesh(new THREE.CylinderGeometry(0.009, 0.0105, 0.055, 10), nitrileBlue, -0.048 * gSide, -0.02, 0, gOne);
+    thumb.rotation.z = 0.55 * gSide;
+    gloves.add(gOne);
+  });
+  gloves.position.set(-0.72, 0.96, 0.08);
+  gloves.userData.restPos = [-0.72, 0.96, 0.08];
   rack.add(gloves);
   ppeItems.eldiven = gloves;
+
+  // Gerçekçi koruyucu gözlük (çevreleyen çerçeve, yan kalkan, şeffaf polikarbonat lens & elastik bant)
   const goggleModel = new THREE.Group();
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.4 });
-  [-0.07, 0.07].forEach(x => {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 8, 24), frameMat);
-    r.position.x = x;
-    goggleModel.add(r);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.047, 24), new THREE.MeshPhysicalMaterial({ color: 0x90caf9, transparent: true, opacity: 0.35, roughness: 0.05 }));
-    lens.position.set(x, 0, 0.002);
-    goggleModel.add(lens);
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e2b33, roughness: 0.36, metalness: 0.25 });
+  const goggleLensMat = new THREE.MeshPhysicalMaterial({ color: 0xaee6ff, transparent: true, opacity: 0.42, roughness: 0.06, clearcoat: 1 });
+  addBox(0.24, 0.018, 0.032, 0, 0.046, 0.01, frameMat, goggleModel);
+  addBox(0.04, 0.014, 0.026, 0, 0.022, 0.016, frameMat, goggleModel);
+  [-0.062, 0.062].forEach(x => {
+    addMesh(roundedBox(0.105, 0.062, 0.018), frameMat, x, 0.008, 0.005, goggleModel);
+    addMesh(roundedBox(0.092, 0.05, 0.01), goggleLensMat, x, 0.008, 0.015, goggleModel);
   });
-  goggleModel.position.set(0, 0.95, 0.05);
+  [-0.12, 0.12].forEach(sx => addBox(0.016, 0.046, 0.095, sx, 0.014, -0.04, frameMat, goggleModel));
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.008, 8, 28, Math.PI), std(0x1b6b50, { roughness: 0.6 }));
+  strap.rotation.x = Math.PI / 2;
+  strap.rotation.z = Math.PI;
+  strap.position.set(0, 0.014, -0.08);
+  goggleModel.add(strap);
+  goggleModel.position.set(0, 0.98, 0.08);
+  goggleModel.userData.restPos = [0, 0.98, 0.08];
   rack.add(goggleModel);
   ppeItems.gozluk = goggleModel;
-  const coatModel = addBox(0.5, 0.7, 0.04, 0.5, 0.95, 0.05, 0xf5f5f5, rack);
+
+  // Gerçekçi laboratuvar önlüğü (yaka, yakalık, cep ve kollar)
+  const coatModel = new THREE.Group();
+  const coatFab = new THREE.MeshStandardMaterial({ color: 0xf7faf8, roughness: 0.65 });
+  addBox(0.46, 0.68, 0.045, 0, 0, 0, coatFab, coatModel);
+  addBox(0.08, 0.18, 0.055, -0.06, 0.25, 0.006, 0xe3ece7, coatModel).rotation.z = 0.24;
+  addBox(0.08, 0.18, 0.055, 0.06, 0.25, 0.006, 0xe3ece7, coatModel).rotation.z = -0.24;
+  [-0.12, 0.12].forEach(px => addBox(0.12, 0.13, 0.016, px, -0.14, 0.024, 0xeef3f0, coatModel));
+  [-0.27, 0.27].forEach(sx => addBox(0.11, 0.44, 0.042, sx, 0.07, 0, coatFab, coatModel).rotation.z = sx < 0 ? 0.12 : -0.12);
+  addBox(0.32, 0.016, 0.016, 0, 0.36, 0, woodMat, coatModel);
+  coatModel.position.set(0.72, 0.92, 0.06);
+  coatModel.userData.restPos = [0.72, 0.92, 0.06];
+  rack.add(coatModel);
   ppeItems.onluk = coatModel;
-  PPE_KEYS.forEach(k => ppeItems[k].traverse(o => { o.userData = { kind: 'ppe', key: k }; }));
-  ppeItems.eldiven.userData = { kind: 'ppe', key: 'eldiven' };
-  ppeItems.gozluk.userData = { kind: 'ppe', key: 'gozluk' };
-  ppeItems.onluk.userData = { kind: 'ppe', key: 'onluk' };
+
+  PPE_KEYS.forEach(k => {
+    const rest = ppeItems[k].userData.restPos;
+    ppeItems[k].traverse(o => { o.userData = { kind: 'ppe', key: k }; });
+    ppeItems[k].userData = { kind: 'ppe', key: k, restPos: rest };
+  });
   const ppeHitList = () => PPE_KEYS.map(k => ppeItems[k]);
 
   // ---------- Radyoaktif kutu (masada) ----------
@@ -848,58 +944,140 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     }
   };
 
-  // ---------- Tam el modu: iki el, kollar, elde tutulan eşya ----------
+  // ---------- Eklemli 3D Eller, Hareketli Parmaklar ve Tutma/Giyme Animasyonu ----------
   const arms = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c8a0, roughness: 0.7 });
-  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x42a5f5, roughness: 0.5 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c7a2, roughness: 0.62 });
+  const nailMat = new THREE.MeshStandardMaterial({ color: 0xf8dfd0, roughness: 0.35 });
+  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b8be6, roughness: 0.42, metalness: 0.05 });
+  const coatSleeveMat = new THREE.MeshStandardMaterial({ color: 0xf6faf8, roughness: 0.62 });
+
   const makeHand = mirror => {
-    const h = new THREE.Group();
+    const root = new THREE.Group();
     const sx = mirror ? -1 : 1;
-    addMesh(roundedBox(0.1, 0.1, 0.34), skinMat, 0, -0.06, 0.16, h);
-    addMesh(roundedBox(0.11, 0.03, 0.12), skinMat, 0, 0, -0.02, h);
-    for (let f = 0; f < 4; f += 1) addMesh(roundedBox(0.018, 0.02, 0.07), skinMat, (f - 1.5) * 0.024, 0, -0.11, h);
-    addMesh(roundedBox(0.02, 0.02, 0.07), skinMat, 0.07 * sx, 0, -0.03, h);
-    return h;
+
+    // Önkol & laboratuvar önlüğü kolu (önlük giyildiğinde görünür)
+    const forearm = addMesh(new THREE.CylinderGeometry(0.036, 0.044, 0.28, 16), skinMat, 0, -0.055, 0.145, root);
+    forearm.rotation.x = Math.PI / 2 - 0.18;
+    const coatCuff = addMesh(new THREE.CylinderGeometry(0.046, 0.053, 0.22, 16), coatSleeveMat, 0, -0.06, 0.17, root);
+    coatCuff.rotation.x = Math.PI / 2 - 0.18;
+    coatCuff.visible = false;
+
+    const wrist = new THREE.Group();
+    wrist.position.set(0, 0, 0.015);
+    root.add(wrist);
+
+    // Avuç içi & parmak eklemleri
+    const palm = addMesh(roundedBox(0.092, 0.026, 0.098), skinMat, 0, 0, -0.044, wrist);
+    addMesh(roundedBox(0.084, 0.022, 0.035), skinMat, 0, -0.004, -0.015, wrist);
+
+    // 4 eklemli parmak (proksimal + distal falanks)
+    const fingerSpecs = [
+      { x: -0.033 * sx, len1: 0.038, len2: 0.030, r: 0.0085 },
+      { x: -0.011 * sx, len1: 0.044, len2: 0.034, r: 0.0090 },
+      { x: 0.011 * sx, len1: 0.041, len2: 0.031, r: 0.0085 },
+      { x: 0.033 * sx, len1: 0.033, len2: 0.025, r: 0.0075 },
+    ];
+    const fingers = fingerSpecs.map(sp => {
+      const base = new THREE.Group();
+      base.position.set(sp.x, 0.003, -0.092);
+      const p1 = addMesh(new THREE.CylinderGeometry(sp.r * 0.92, sp.r, sp.len1, 10), skinMat, 0, 0, -sp.len1 * 0.5, base);
+      p1.rotation.x = Math.PI / 2;
+      const knuckle = addMesh(new THREE.SphereGeometry(sp.r * 0.95, 10, 8), skinMat, 0, 0, -sp.len1, base);
+      knuckle.scale.setScalar(0.95);
+      const distal = new THREE.Group();
+      distal.position.set(0, 0, -sp.len1);
+      const p2 = addMesh(new THREE.CylinderGeometry(sp.r * 0.78, sp.r * 0.9, sp.len2, 10), skinMat, 0, 0, -sp.len2 * 0.5, distal);
+      p2.rotation.x = Math.PI / 2;
+      addMesh(new THREE.SphereGeometry(sp.r * 0.8, 10, 8), skinMat, 0, 0, -sp.len2, distal);
+      addMesh(roundedBox(sp.r * 1.1, 0.004, 0.012), nailMat, 0, sp.r * 0.75, -sp.len2 + 0.006, distal);
+      base.add(distal);
+      wrist.add(base);
+      return { base, distal };
+    });
+
+    // Eklemli başparmak
+    const thumbBase = new THREE.Group();
+    thumbBase.position.set(-0.048 * sx, -0.004, -0.032);
+    thumbBase.rotation.y = 0.52 * sx;
+    const tp1 = addMesh(new THREE.CylinderGeometry(0.0095, 0.011, 0.034, 10), skinMat, 0, 0, -0.017, thumbBase);
+    tp1.rotation.x = Math.PI / 2;
+    const thumbDistal = new THREE.Group();
+    thumbDistal.position.set(0, 0, -0.034);
+    const tp2 = addMesh(new THREE.CylinderGeometry(0.008, 0.0095, 0.028, 10), skinMat, 0, 0, -0.014, thumbDistal);
+    tp2.rotation.x = Math.PI / 2;
+    addMesh(new THREE.SphereGeometry(0.0082, 10, 8), skinMat, 0, 0, -0.028, thumbDistal);
+    thumbBase.add(thumbDistal);
+    wrist.add(thumbBase);
+
+    const skinMeshes = [];
+    root.traverse(o => { if (o.isMesh && o.material === skinMat) skinMeshes.push(o); });
+    return { root, wrist, palm, fingers, thumb: { base: thumbBase, distal: thumbDistal }, coatCuff, skinMeshes };
   };
-  const rightHand = makeHand(false);
-  rightHand.position.set(0.26, -0.3, -0.5);
-  const leftHand = makeHand(true);
-  leftHand.position.set(-0.26, -0.3, -0.5);
+
+  const rightRig = makeHand(false);
+  const leftRig = makeHand(true);
+  const rightHand = rightRig.root;
+  const leftHand = leftRig.root;
+  rightHand.position.set(0.28, -0.32, -0.46);
+  leftHand.position.set(-0.28, -0.32, -0.46);
   arms.add(rightHand, leftHand);
   camera.add(arms);
-  const wearGloves = () => [rightHand, leftHand].forEach(h => h.traverse(o => { if (o.isMesh && o.material === skinMat) o.material = gloveMat; }));
+
+  const setGlovesWorn = on => {
+    [rightRig, leftRig].forEach(rig => {
+      rig.skinMeshes.forEach(m => { m.material = on ? gloveMat : skinMat; });
+    });
+  };
+  const setCoatWorn = on => {
+    rightRig.coatCuff.visible = on;
+    leftRig.coatCuff.visible = on;
+    coatOverlay.visible = on;
+  };
+  const applyFingerPose = (rig, curl, spread = 0.04, thumbCurl = curl * 0.85) => {
+    rig.fingers.forEach((f, idx) => {
+      const wave = idx * 0.06;
+      f.base.rotation.x = -(curl * 1.05 + wave);
+      f.base.rotation.z = (idx - 1.5) * spread * (rig === leftRig ? -1 : 1);
+      f.distal.rotation.x = -(curl * 1.2 + wave * 0.6);
+    });
+    rig.thumb.base.rotation.x = -thumbCurl * 0.65;
+    rig.thumb.base.rotation.z = (rig === leftRig ? 1 : -1) * (0.25 + thumbCurl * 0.45);
+    rig.thumb.distal.rotation.x = -thumbCurl * 0.85;
+  };
+
   let heldShown = null;
   let heldObj = null;
+  let heldEquipProgress = 1;
   const syncHeld = () => {
     if (heldKey === heldShown) return;
-    if (heldObj) { rightHand.remove(heldObj); heldObj.traverse(o => o.geometry?.dispose()); }
+    if (heldObj) { rightRig.wrist.remove(heldObj); heldObj.traverse(o => o.geometry?.dispose()); }
     heldObj = null;
     heldShown = heldKey;
     if (heldKey) {
       heldObj = itemModel(heldKey);
-      heldObj.position.set(0, 0.06, -0.2);
-      heldObj.rotation.x = -0.6;
-      heldObj.scale.setScalar(0.9);
-      rightHand.add(heldObj);
+      heldObj.position.set(-0.015, 0.04, -0.075);
+      heldObj.rotation.set(-0.42, 0.15, 0.08);
+      heldObj.scale.setScalar(0.76);
+      rightRig.wrist.add(heldObj);
+      heldEquipProgress = 0;
     }
   };
   const coatOverlay = new THREE.Group();
-  addBox(0.09, 0.22, 0.02, -0.4, -0.3, -0.46, 0xf5f5f5, coatOverlay);
-  addBox(0.09, 0.22, 0.02, 0.4, -0.3, -0.46, 0xf5f5f5, coatOverlay);
+  addBox(0.08, 0.22, 0.02, -0.44, -0.34, -0.46, 0xf6faf8, coatOverlay);
+  addBox(0.08, 0.22, 0.02, 0.44, -0.34, -0.46, 0xf6faf8, coatOverlay);
   coatOverlay.visible = false;
   camera.add(coatOverlay);
   const goggleView = new THREE.Group();
-  [-0.05, 0.05].forEach(x => {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.006, 8, 20), frameMat);
-    r.position.set(x, 0, 0);
-    goggleView.add(r);
-  });
-  goggleView.position.set(0, -0.35, -0.3);
+  const visorMat = new THREE.MeshStandardMaterial({ color: 0x1e2b33, roughness: 0.4 });
+  addBox(0.32, 0.012, 0.01, 0, 0.125, 0, visorMat, goggleView);
+  [-0.155, 0.155].forEach(gx => addBox(0.012, 0.2, 0.01, gx, 0.02, 0, visorMat, goggleView));
+  addMesh(new THREE.PlaneGeometry(0.32, 0.22), new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.06 }), 0, 0.02, -0.004, goggleView);
+  goggleView.position.set(0, 0, -0.22);
   goggleView.visible = false;
   camera.add(goggleView);
 
   // ---------- Oyuncu & Seçim Listesi ----------
-  const player = { x: 0, z: 2.6, yaw: 0, pitch: -0.14 };
+  const player = { x: 0, z: 3.75, yaw: 0, pitch: -0.11 };
   let camTween = null;
   const pickables = () => [
     ...bottles, ...tubes, burner, tripod, board, box, balance,
@@ -907,7 +1085,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     ...ppeHitList(), ...tableSamples.map(s => s.mesh),
   ];
 
-  // ---------- Durum ----------
+  // ---------- Durum & El Animasyon Denetleyicisi ----------
   let heldKey = null;
   let tongsSample = null;
   let carried = null;
@@ -915,7 +1093,13 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   let tripodOn = false;
   const worn = new Set();
   const equipTweens = [];
-  let reachT = 0;
+  const handAnim = { phase: 'idle', t: 0, dur: 0.42, key: null };
+  const triggerHandAnim = (phase, dur = 0.42, key = null) => {
+    handAnim.phase = phase;
+    handAnim.t = 0;
+    handAnim.dur = dur;
+    handAnim.key = key;
+  };
   let moving = false;
   let shake = 0;
   let loadedKey = null;
@@ -1011,7 +1195,16 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     }
     if (has('asit')) return { pH: 1.15, cond: 52.4, label: 'Kuvvetli asit (HCl)' };
     if (has('baz')) return { pH: 13.05, cond: 41.8, label: 'Kuvvetli baz (NaOH)' };
+    if (has('sirke') && has('baz')) return { pH: 8.72, cond: 18.4, label: 'Sodyum asetat tamponu' };
+    if (has('sirke')) return { pH: 2.65, cond: 1.85, label: 'Zayıf organik asit (CH₃COOH)' };
+    if (has('amonyak')) return { pH: 11.25, cond: 2.4, label: 'Zayıf baz (NH₃)' };
+    if (has('demir3_klorur')) return { pH: 1.95, cond: 39.4, label: 'Asidik Fe³⁺ hidrolizi' };
     if (has('bakir_sulfat')) return { pH: 4.55, cond: 19.2, label: 'Asidik tuz çözeltisi' };
+    if (has('gumus_nitrat')) return { pH: 5.65, cond: 16.4, label: 'Gümüş nitrat çözeltisi' };
+    if (has('potasyum_iyodur')) return { pH: 6.95, cond: 18.2, label: 'Potasyum iyodür çözeltisi' };
+    if (has('tiyosiyanat')) return { pH: 6.85, cond: 22.1, label: 'Tiyosiyanat çözeltisi' };
+    if (has('hidrojen_peroksit')) return { pH: 5.2, cond: 0.35, label: 'Hidrojen peroksit (%6)' };
+    if (has('kabartma_tozu')) return { pH: 8.4, cond: 14.5, label: 'Bikarbonat çözeltisi' };
     if (has('efervesan')) return { pH: 5.75, cond: 24.6, label: 'Karbonatlı çözelti' };
     if (has('kalsiyum_karbonat')) return { pH: 8.35, cond: 6.4, label: 'Zayıf bazik süspansiyon' };
     if (has('tuz')) return { pH: 7.02, cond: 46.5, label: 'İyonik tuzlu su' };
@@ -1024,9 +1217,13 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     const d = tube.userData;
     if (!d.contents.length) return { peak: '—', abs: '0.00', color: 0x90a4ae, note: 'Tüp boş, ışık tam geçti.' };
     const has = k => d.contents.includes(k);
+    if (has('demir3_klorur') && has('tiyosiyanat')) return { peak: '447 nm', abs: '1.65 A', color: 0xc62828, note: 'Kan kırmızısı [Fe(SCN)]²⁺ kompleksi şiddetli soğurma.' };
+    if (has('bakir_sulfat') && has('amonyak')) return { peak: '610 nm', abs: '1.34 A', color: 0x3949ab, note: 'Derin lacivert [Cu(NH₃)₄]²⁺ koordinasyon kompleksi.' };
+    if (has('gumus_nitrat') && has('potasyum_iyodur')) return { peak: '425 nm', abs: '1.12 A', color: 0xfdd835, note: 'Sarı AgI koloidal çökelti saçılımı.' };
     if (has('permanganat')) return { peak: '525 nm', abs: '1.42 A', color: 0xab47bc, note: 'MnO₄⁻ iyonu yeşil bölgede güçlü soğurma (mor renk).' };
-    if (has('baz') && has('fenolftalein') && !d.reacted.has('renk_kaybi')) return { peak: '553 nm', abs: '1.18 A', color: 0xff4fa3, note: 'Bazik fenolftalein kromoforu (pembe pik).' };
+    if ((has('baz') || has('amonyak')) && has('fenolftalein') && !d.reacted.has('renk_kaybi')) return { peak: '553 nm', abs: '1.18 A', color: 0xff4fa3, note: 'Bazik fenolftalein kromoforu (pembe pik).' };
     if (has('bakir_sulfat') && !d.reacted.has('bakir_cokme')) return { peak: '810 nm', abs: '0.88 A', color: 0x29b6f6, note: '[Cu(H₂O)₆]²⁺ kompleksi kırmızı-NIR soğurması (mavi çözelti).' };
+    if (has('demir3_klorur')) return { peak: '395 nm', abs: '0.76 A', color: 0xfb8c00, note: 'Fe³⁺ sulu iyonu mavi-mor sınırda soğurma (kehribar renk).' };
     if (has('yag')) return { peak: '412 nm', abs: '0.54 A', color: 0xffca28, note: 'Karotenoid / bitkisel yağ soğurma bandı.' };
     return { peak: '215 nm (UV)', abs: '0.08 A', color: 0x80deea, note: 'Görünür bölgede saydam çözelti (düşük absorbans).' };
   };
@@ -1094,10 +1291,13 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   const unequip = key => {
     if (!worn.has(key)) return say(`${itemName(key)} zaten çıkarılmış.`, 'info');
     worn.delete(key);
-    if (key === 'eldiven') [rightHand, leftHand].forEach(h => h.traverse(o => { if (o.isMesh && o.material === gloveMat) o.material = skinMat; }));
-    if (key === 'onluk') coatOverlay.visible = false;
+    if (key === 'eldiven') setGlovesWorn(false);
+    if (key === 'onluk') setCoatWorn(false);
     if (key === 'gozluk') goggleView.visible = false;
+    const rest = ppeItems[key].userData.restPos;
+    if (rest) ppeItems[key].position.set(rest[0], rest[1], rest[2]);
     ppeItems[key].visible = true;
+    triggerHandAnim('place', 0.36, key);
     return say(`${itemName(key)} çıkarıldı ve askıya asıldı.`, 'info');
   };
   const equip = key => {
@@ -1105,12 +1305,13 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     const mesh = ppeItems[key];
     const from = mesh.getWorldPosition(new THREE.Vector3());
     equipTweens.push({ key, mesh, from, t: 0 });
+    triggerHandAnim('wear', 0.72, key);
     return say(`${itemName(key)} alınıyor…`, 'info');
   };
   const finishEquip = key => {
     worn.add(key);
-    if (key === 'eldiven') wearGloves();
-    if (key === 'onluk') coatOverlay.visible = true;
+    if (key === 'eldiven') setGlovesWorn(true);
+    if (key === 'onluk') setCoatWorn(true);
     if (key === 'gozluk') goggleView.visible = true;
     say(`${itemName(key)} giyildi.`, 'ok');
   };
@@ -1352,7 +1553,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
     if (e.key.toLowerCase() === 'q' && !e.repeat) { dropAll(); return; }
-    if (e.key === 'Enter' && !e.repeat && !e.target?.closest?.('button, a, [role=tab]')) { reachT = 1; interact(); return; }
+    if (e.key === 'Enter' && !e.repeat && !e.target?.closest?.('button, a, [role=tab]')) { interact(); return; }
     keys.add(e.key.toLowerCase());
   };
   const onKeyUp = e => keys.delete(e.key.toLowerCase());
@@ -1395,19 +1596,20 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     carried.userData.onMachine = null;
     if (stirrerTube === carried) stirrerTube = null;
     if (phTube === carried) { phTube = null; phArmDip = 0; }
-    carried.position.set(x, TOP + 0.22, z);
+    carried.userData.placeTarget = { x, y: TOP + 0.22, z, t: 0, sx: carried.position.x, sy: carried.position.y, sz: carried.position.z };
     carried.userData.home = [x, z];
     carried = null;
+    triggerHandAnim('place', 0.42);
     return true;
   };
   const dropAll = () => {
     if (dropCarried()) return say('Tüpü bıraktınız.', 'info');
     if (heldKey === 'cimbiz' && tongsSample) {
       const p = tableTarget();
-      if (p) { const sym = tongsSample; placeSample(sym, p); tongsSample = null; return say(`${sym} örneği masaya bırakıldı.`, 'warn'); }
+      if (p) { const sym = tongsSample; placeSample(sym, p); tongsSample = null; triggerHandAnim('place', 0.38); return say(`${sym} örneği masaya bırakıldı.`, 'warn'); }
       return say('Örneği bırakmak için masaya bakın ya da kutuya tıklayın.', 'warn');
     }
-    if (heldKey) { heldKey = null; return say('Elinizdekini bıraktınız.', 'info'); }
+    if (heldKey) { heldKey = null; triggerHandAnim('place', 0.36); return say('Elinizdekini bıraktınız.', 'info'); }
     return say('Elinizde bir şey yok.', 'info');
   };
 
@@ -1428,14 +1630,20 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     const target = hit ? rootOf(hit.object) : null;
     const kind = target?.userData.kind;
 
-    // Yeni makineler ve evye (elde tüp varsa doğrudan makineye yükleyebilir!)
-    if (kind === 'stirrer') return handleStirrer();
-    if (kind === 'phmeter') return handlePhMeter();
-    if (kind === 'centrifuge') return handleCentrifuge();
-    if (kind === 'spectro') return handleSpectro();
-    if (kind === 'distiller') return handleDistiller();
-    if (kind === 'extractor') return handleExtractor();
-    if (kind === 'sink') return handleSink();
+    // Yeni makineler, evye ve tartı (elde tüp varsa doğrudan makineye yükleyebilir veya tartabilir!)
+    if (kind === 'stirrer') { triggerHandAnim('place', 0.42); return handleStirrer(); }
+    if (kind === 'phmeter') { triggerHandAnim('place', 0.42); return handlePhMeter(); }
+    if (kind === 'centrifuge') { triggerHandAnim('place', 0.42); return handleCentrifuge(); }
+    if (kind === 'spectro') { triggerHandAnim('place', 0.42); return handleSpectro(); }
+    if (kind === 'distiller') { triggerHandAnim('place', 0.42); return handleDistiller(); }
+    if (kind === 'extractor') { triggerHandAnim('grab', 0.32); return handleExtractor(); }
+    if (kind === 'sink') { triggerHandAnim('place', 0.42); return handleSink(); }
+    if (kind === 'balance' && carried) {
+      triggerHandAnim('place', 0.38);
+      const mix = amountsMixture(carried.userData.amounts);
+      balanceScreen.draw('TARTI', `${mix.massG.toFixed(2)} g`, '#82f5b1', `${mix.volumeMl.toFixed(1)} mL karışım`);
+      return say(`Karışımlı tüp tartıldı: ${mix.massG.toFixed(2)} g (${mix.volumeMl} mL)`, 'ok');
+    }
 
     // Elde tüp: boş masaya tıklama bırakır
     if (carried) { dropCarried(); return say('Tüp bırakıldı.', 'info'); }
@@ -1447,18 +1655,21 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     if (kind === 'box') {
       if (heldKey === 'cimbiz') {
         if (!requirePpe('radioactive', 'Radyoaktif madde')) return null;
-        if (!boxOpen) { boxOpen = true; lid.rotation.x = -1.4; return say('Kutu açıldı. Cımbızla bir örnek alabilirsiniz.', 'info'); }
+        if (!boxOpen) { boxOpen = true; lid.rotation.x = -1.4; triggerHandAnim('grab', 0.35); return say('Kutu açıldı. Cımbızla bir örnek alabilirsiniz.', 'info'); }
         if (tongsSample) {
           boxItems.push(tongsSample);
           const back = tongsSample;
           tongsSample = null;
+          triggerHandAnim('place', 0.38);
           return say(`${back} örneği kutuya geri kondu.`, 'ok');
         }
         if (!boxItems.length) return say('Kutu boş.', 'info');
         tongsSample = boxItems.pop();
+        triggerHandAnim('grab', 0.38);
         return say(`${tongsSample} örneği cımbızla alındı. Radyasyon ölçerle doz kontrol edin.`, 'warn');
       }
       if (heldKey) return say('Kutuya dokunmak için önce cımbız alın.', 'warn');
+      triggerHandAnim('grab', 0.34);
       if (!boxOpen) { boxOpen = true; lid.rotation.x = -1.4; return say('Kutu açıldı. Cımbız ile çalışın.', 'info'); }
       boxOpen = false;
       lid.rotation.x = 0;
@@ -1470,6 +1681,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       if (!requirePpe('radioactive', 'Radyoaktif madde')) return null;
       if (tongsSample) return say('Cımbızda zaten bir örnek var.', 'warn');
       tongsSample = takeSample(target);
+      triggerHandAnim('grab', 0.38);
       return say(`${tongsSample} örneği masadan cımbızla alındı.`, 'warn');
     }
 
@@ -1482,9 +1694,11 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
         placeSample(tongsSample, p);
         const sym = tongsSample;
         tongsSample = null;
+        triggerHandAnim('place', 0.38);
         return say(`${sym} örneği masaya bırakıldı. Radyasyon ölçerle doza bakın.`, 'warn');
       }
       heldKey = null;
+      triggerHandAnim('place', 0.35);
       return say('Cımbızı bıraktınız.', 'info');
     }
 
@@ -1492,6 +1706,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       if (!heldKey) return say('Tartı boş: önce bir madde alın, sonra tartıya tıklayın.', 'info');
       const m = itemMass(heldKey);
       if (m === null) return say('Bu alet tartılamaz.', 'warn');
+      triggerHandAnim('place', 0.38);
       balanceScreen.draw('TARTI', `${m.toFixed(2)} g`, '#82f5b1', itemName(heldKey).slice(0, 18));
       return say(`${itemName(heldKey)} tartıldı: ${m} g`, 'ok');
     }
@@ -1505,6 +1720,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       if (!requirePpe('pour', 'Element alma')) return null;
       ensureElementSubstance(e.symbol);
       heldKey = info.item;
+      triggerHandAnim('grab', 0.44);
       return say(`${info.name} (${info.symbol}) alındı. Tüpe dökün ya da tabloya dönüp bırakın.`, 'ok');
     }
 
@@ -1515,6 +1731,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       const isFlask = heldKey === 'balon';
       spawnTube(THREE.MathUtils.clamp(p.x, -TABLE.hx + 0.2, TABLE.hx - 0.2), THREE.MathUtils.clamp(p.z, -TABLE.hz + 0.2, TABLE.hz - 0.2), isFlask ? 'flask' : 'tube');
       heldKey = null;
+      triggerHandAnim('place', 0.42);
       return say(`${isFlask ? 'Cam balon' : 'Yeni tüp'} masaya kondu (${tubes.length}/${MAX_TUBES}).`, 'ok');
     }
 
@@ -1523,50 +1740,60 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
         const k = target.userData.key;
         if (SUBSTANCES[k]?.kind !== 'liquid') return say('Pipet ve büret yalnızca sıvılarla doldurulur.', 'warn');
         loadedKey = k;
+        triggerHandAnim('grab', 0.4);
         return say(`${itemName(heldKey)} ${itemName(k)} ile dolduruldu. Tüpe tıklayarak dökün.`, 'ok');
       }
       if (kind === 'tube') {
         if (!loadedKey) return say('Önce bir sıvı şişesine tıklayarak doldurun.', 'warn');
+        triggerHandAnim('pour', 0.45);
         return dispenseFromTool(target, heldKey);
       }
       heldKey = null;
       loadedKey = null;
+      triggerHandAnim('place', 0.36);
       return say('Pipet/büret bırakıldı.', 'info');
     }
 
     if (heldKey) {
       const s = SUBSTANCES[heldKey];
       if (kind === 'bottle') {
-        if (target.userData.key === heldKey) { heldKey = null; return say('Bıraktınız.', 'info'); }
+        if (target.userData.key === heldKey) { heldKey = null; triggerHandAnim('place', 0.36); return say('Bıraktınız.', 'info'); }
         heldKey = target.userData.key;
+        triggerHandAnim('grab', 0.42);
         return say(`${itemName(heldKey)} elinizde. Bir tüpe ya da ocağa tıklayın.`, 'info');
       }
       if (kind === 'tube') {
-        if (heldKey === 'termometre') return say(`Sıcaklık: ${target.userData.temp.toFixed(1)} °C`, 'info');
-        if (s.tool) { heldKey = null; return say(`${s.name} tüpe kullanılmaz; bıraktınız.`, 'warn'); }
+        if (heldKey === 'termometre') { triggerHandAnim('grab', 0.36); return say(`Sıcaklık: ${target.userData.temp.toFixed(1)} °C`, 'info'); }
+        if (s.tool) { heldKey = null; triggerHandAnim('place', 0.36); return say(`${s.name} tüpe kullanılmaz; bıraktınız.`, 'warn'); }
+        triggerHandAnim('pour', 0.48);
         return pour(target, heldKey);
       }
       if (kind === 'burner') {
         if (heldKey === 'kibrit') {
           if (!requirePpe('light', 'Ocağı yakma')) return null;
           lit = true; heldKey = null; startFlameSound();
+          triggerHandAnim('place', 0.4);
           return say(tripodOn ? 'Ocak yandı. Tüpü amyant telinin üstüne koyun.' : 'Ocak yandı. Önce üç ayaklıyı ocağın üstüne koyun.', 'ok');
         }
         if (heldKey === 'tripod') {
           if (tripodOn) return say('Üç ayaklı zaten ocağın üstünde.', 'warn');
           tripodOn = true; heldKey = null;
+          triggerHandAnim('place', 0.42);
           return say('Üç ayaklı kuruldu. Tüpü amyant telinin üstüne koyup ısıtın.', 'ok');
         }
         heldKey = null;
+        triggerHandAnim('place', 0.36);
         return say(`${s.name} ocakta kullanılmaz; bıraktınız.`, 'warn');
       }
       if (kind === 'tripod') return say('Üç ayaklı ocağın üstünde; ocağa tıklayın.', 'info');
       heldKey = null;
+      triggerHandAnim('place', 0.36);
       return say(`${s.name} bırakıldı.`, 'info');
     }
 
     if (kind === 'bottle') {
       heldKey = target.userData.key;
+      triggerHandAnim('grab', 0.44);
       return say(`${itemName(heldKey)} elinizde. Bir tüpe ya da ocağa tıklayın.`, 'info');
     }
     if (kind === 'tube') {
@@ -1574,14 +1801,17 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       if (phTube === target) { phTube = null; phArmDip = 0; }
       target.userData.onMachine = null;
       carried = target;
+      triggerHandAnim('grab', 0.42);
       return say('Tüpü aldınız. Masaya veya bir makineye tıklayın ya da Q ile bırakın.', 'info');
     }
     if (kind === 'tripod') {
       tripodOn = false;
       heldKey = 'tripod';
+      triggerHandAnim('grab', 0.42);
       return say('Üç ayaklıyı aldınız. Bırakmak için tıklayın ya da Q.', 'info');
     }
     if (kind === 'burner') {
+      triggerHandAnim('grab', 0.32);
       lit = !lit;
       if (lit) startFlameSound(); else stopFlameSound();
       const note = lit && !tripodOn ? ' Üç ayaklıyı koymayı unutmayın.' : '';
@@ -1608,7 +1838,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   };
   const onPointerUp = e => {
     if (!press) return;
-    if (!press.moved && press.button === 0) { reachT = 1; interact(); }
+    if (!press.moved && press.button === 0) { interact(); }
     press = null;
     dragging = false;
     renderer.domElement.releasePointerCapture?.(e.pointerId);
@@ -1676,25 +1906,91 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     // Giyme animasyonu
     for (let i = equipTweens.length - 1; i >= 0; i -= 1) {
       const tw = equipTweens[i];
-      tw.t = Math.min(1, tw.t + dt / 0.8);
+      tw.t = Math.min(1, tw.t + dt / 0.72);
       camera.getWorldPosition(_vEye);
       _vFwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
-      _vGoal.copy(_vEye).add(_vFwd.multiplyScalar(0.45));
-      _vLerp.copy(tw.from).lerp(_vGoal, tw.t);
-      if (tw.mesh.parent === rack) tw.mesh.position.copy(rack.worldToLocal(_vLerp.clone()));
+      _vGoal.copy(_vEye).add(_vFwd.multiplyScalar(0.38));
+      const arc = Math.sin(tw.t * Math.PI) * 0.14;
+      _vLerp.copy(tw.from).lerp(_vGoal, 1 - (1 - tw.t) ** 2);
+      _vLerp.y += arc;
+      if (tw.mesh.parent === rack) tw.mesh.position.copy(rack.worldToLocal(_vLerp));
       tw.mesh.visible = tw.t < 1;
       if (tw.t >= 1) { finishEquip(tw.key); equipTweens.splice(i, 1); tw.mesh.visible = false; }
     }
-    reachT = Math.max(0, reachT - dt * 2.8);
-    const reach = Math.sin(Math.min(1, reachT) * Math.PI);
-    const bob = moving ? Math.sin(time * 9) * 0.012 : 0;
-    rightHand.position.set(0.26, -0.3 + bob, -0.5 - reach * 0.12);
-    rightHand.rotation.x = -reach * 0.5;
-    leftHand.position.set(-0.26, -0.3 + bob, -0.5);
+
+    // Eklemli el, bilek ve parmak kinematiği
+    if (handAnim.phase !== 'idle') {
+      handAnim.t += dt / handAnim.dur;
+      if (handAnim.t >= 1) { handAnim.phase = 'idle'; handAnim.t = 0; handAnim.key = null; }
+    }
+    const p = Math.min(1, handAnim.t);
+    const arc = Math.sin(p * Math.PI);
+    const bob = moving ? Math.sin(time * 9) * 0.012 : Math.sin(time * 1.6) * 0.003;
+    const isHolding = Boolean(heldKey || carried);
+
+    let rX = 0.28, rY = -0.32 + bob, rZ = -0.46;
+    let rRotX = 0, rRotY = 0, rRotZ = 0;
+    let lX = -0.28, lY = -0.32 + bob, lZ = -0.46;
+    let lRotX = 0, lRotY = 0, lRotZ = 0;
+    let rCurl = isHolding ? 0.86 : 0.26;
+    let lCurl = 0.26;
+    let rSpread = isHolding ? 0.01 : 0.05;
+    let lSpread = 0.05;
+
+    if (handAnim.phase === 'grab') {
+      rZ = -0.46 - arc * 0.24;
+      rY = -0.32 + bob + arc * 0.09;
+      rX = 0.28 - arc * 0.08;
+      rRotX = -arc * 0.32;
+      rCurl = p < 0.45 ? THREE.MathUtils.lerp(0.18, 0.04, p / 0.45) : THREE.MathUtils.lerp(0.04, isHolding ? 0.88 : 0.35, (p - 0.45) / 0.55);
+      rSpread = p < 0.45 ? 0.14 : 0.02;
+    } else if (handAnim.phase === 'pour') {
+      rZ = -0.46 - arc * 0.28;
+      rY = -0.32 + bob + arc * 0.16;
+      rX = 0.28 - arc * 0.14;
+      rRotX = -arc * 0.42;
+      rRotZ = arc * 0.92;
+      rCurl = 0.82;
+    } else if (handAnim.phase === 'place') {
+      rZ = -0.46 - arc * 0.22;
+      rY = -0.32 + bob + arc * 0.06;
+      rX = 0.28 - arc * 0.08;
+      rRotX = -arc * 0.26;
+      rCurl = p < 0.55 ? THREE.MathUtils.lerp(0.75, 0.06, p / 0.55) : THREE.MathUtils.lerp(0.06, 0.26, (p - 0.55) / 0.45);
+      rSpread = arc * 0.12 + 0.04;
+    } else if (handAnim.phase === 'wear') {
+      if (handAnim.key === 'gozluk') {
+        rY = -0.32 + arc * 0.34; rZ = -0.46 + arc * 0.14; rX = 0.28 - arc * 0.09; rRotX = -arc * 0.6;
+        lY = -0.32 + arc * 0.34; lZ = -0.46 + arc * 0.14; lX = -0.28 + arc * 0.09; lRotX = -arc * 0.6;
+        rCurl = lCurl = 0.72;
+      } else if (handAnim.key === 'eldiven') {
+        rY = -0.32 + arc * 0.12; rZ = -0.46 - arc * 0.12; rRotY = -arc * 0.3;
+        lY = -0.32 + arc * 0.12; lZ = -0.46 - arc * 0.12; lRotY = arc * 0.3;
+        rCurl = lCurl = 0.18 + Math.sin(p * Math.PI * 3) * 0.35;
+        rSpread = lSpread = 0.11;
+      } else {
+        rY = -0.32 + arc * 0.14; rX = 0.28 - arc * 0.12; rRotZ = arc * 0.45;
+        lY = -0.32 + arc * 0.14; lX = -0.28 + arc * 0.12; lRotZ = -arc * 0.45;
+        rCurl = lCurl = 0.64;
+      }
+    }
+
+    rightHand.position.set(rX, rY, rZ);
+    rightRig.wrist.rotation.set(rRotX, rRotY, rRotZ);
+    leftHand.position.set(lX, lY, lZ);
+    leftRig.wrist.rotation.set(lRotX, lRotY, lRotZ);
+    applyFingerPose(rightRig, rCurl, rSpread);
+    applyFingerPose(leftRig, lCurl, lSpread);
+
+    if (heldObj && heldEquipProgress < 1) {
+      heldEquipProgress = Math.min(1, heldEquipProgress + dt * 3.5);
+      const s = 0.45 + 0.31 * (1 - (1 - heldEquipProgress) ** 2);
+      heldObj.scale.setScalar(s);
+    }
 
     if (carried) {
-      _vInHand.set(0.26, -0.22, -0.55);
-      carried.position.lerp(camera.localToWorld(_vInHand), Math.min(1, dt * 12));
+      _vInHand.set(rX - 0.015, rY + 0.09, rZ - 0.08);
+      carried.position.lerp(camera.localToWorld(_vInHand), Math.min(1, dt * 13));
     }
 
     flame.visible = lit;
@@ -1792,7 +2088,15 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       const onGauze = tripodOn && inRange && tube !== carried && !d.onMachine;
       const onHotStirrer = d.onMachine === 'stirrer' && stirrerMode === 2;
       const heating = (lit && onGauze) || (onHotStirrer && d.temp < 85);
-      if (tube !== carried && !d.onMachine) {
+      if (d.placeTarget) {
+        d.placeTarget.t = Math.min(1, d.placeTarget.t + dt / 0.34);
+        const k = 1 - (1 - d.placeTarget.t) ** 3;
+        const arcY = Math.sin(d.placeTarget.t * Math.PI) * 0.12;
+        tube.position.x = THREE.MathUtils.lerp(d.placeTarget.sx, d.placeTarget.x, k);
+        tube.position.y = THREE.MathUtils.lerp(d.placeTarget.sy, d.placeTarget.y, k) + arcY;
+        tube.position.z = THREE.MathUtils.lerp(d.placeTarget.sz, d.placeTarget.z, k);
+        if (d.placeTarget.t >= 1) d.placeTarget = null;
+      } else if (tube !== carried && !d.onMachine) {
         const yGoal = onGauze ? TOP + 0.72 : TOP + 0.22;
         tube.position.y += (yGoal - tube.position.y) * Math.min(1, dt * 8);
       }
@@ -1882,9 +2186,15 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
         lcdInfo.textContent = distRunning ? `${distOutput} ayrıştırılıyor…` : 'Su/etanol karışımını damıtmak için tıklayın';
       } else {
         lcdTitle.textContent = 'Dijital tartı';
-        const m = heldKey ? itemMass(heldKey) : null;
-        lcdVal.textContent = m === null ? '0.00 g' : `${m.toFixed(2)} g`;
-        lcdInfo.textContent = heldKey ? `${itemName(heldKey)} tartılıyor` : 'Tartıya bakarken elinizde madde varsa kütlesi görünür.';
+        if (carried) {
+          const mix = amountsMixture(carried.userData.amounts);
+          lcdVal.textContent = `${mix.massG.toFixed(2)} g`;
+          lcdInfo.textContent = `${mix.volumeMl.toFixed(1)} mL tüp içeriği · Tartmak için tıklayın`;
+        } else {
+          const m = heldKey ? itemMass(heldKey) : null;
+          lcdVal.textContent = m === null ? '0.00 g' : `${m.toFixed(2)} g`;
+          lcdInfo.textContent = heldKey ? `${itemName(heldKey)} · Tıklayıp tartın` : 'Elinde maddeyle tartıya bakın';
+        }
       }
     }
 
@@ -1992,12 +2302,14 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       if (PPE_KEYS.includes(key)) return worn.has(key) ? unequip(key) : equip(key);
       if (carried) dropCarried();
       heldKey = heldKey === key ? null : key;
+      triggerHandAnim(heldKey ? 'grab' : 'place', heldKey ? 0.44 : 0.36);
       say(heldKey ? `${itemName(heldKey)} elinizde. Bir tüpe ya da ocağa tıklayın.` : 'Malzeme bırakıldı.', 'info');
       return heldKey;
     },
     toggleBurner() {
       if (!lit && !requirePpe('light', 'Ocağı yakma')) return lit;
       lit = !lit;
+      triggerHandAnim('grab', 0.32);
       if (lit) startFlameSound(); else stopFlameSound();
       say(lit ? 'Ocak yandı.' : 'Ocak söndü.', 'info');
       return lit;
@@ -2010,6 +2322,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       return true;
     },
     useMachine(machineKey) {
+      triggerHandAnim('place', 0.4);
       if (machineKey === 'stirrer') return handleStirrer();
       if (machineKey === 'phmeter') return handlePhMeter();
       if (machineKey === 'centrifuge') return handleCentrifuge();
@@ -2038,6 +2351,8 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       tripodOn = false;
       heldKey = null;
       tongsSample = null;
+      handAnim.phase = 'idle';
+      handAnim.t = 0;
       boxOpen = false;
       lid.rotation.x = 0;
       boxItems = [...BOX_ITEMS];
@@ -2054,7 +2369,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       extractorOn = false; extRingMat.color.set(0x607d8b);
       balanceScreen.draw('TARTI', '0.00 g', '#82f5b1', 'Hazır');
       camTween = null;
-      player.x = 0; player.z = 2.6; player.yaw = 0; player.pitch = -0.14;
+      player.x = 0; player.z = 3.75; player.yaw = 0; player.pitch = -0.11;
       say('Laboratuvar sıfırlandı. Koruyucu ekipmanınızı giymeyi unutmayın.', 'info');
     },
   };
