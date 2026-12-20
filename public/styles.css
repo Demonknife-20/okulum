@@ -4224,14 +4224,58 @@ a.stat-link .stat-value{color:var(--brand)!important}
 }
 .c3d-ppe-card.worn .c3d-ppe-state{background:color-mix(in srgb,var(--ok) 14%,var(--surface));color:var(--ok);border-color:color-mix(in srgb,var(--ok) 34%,transparent)}
 
-/* Aktif kamera preset butonu */
+/* Aktif kamera preset & Zen HUD butonu */
+.c3d-view-btn{transition:transform .14s var(--ease),border-color .14s ease}
 .c3d-view-btn.active{background:var(--brand);color:#fff;border-color:var(--brand)}
 .c3d-view-btn.active:hover{background:var(--brand);color:#fff}
+.c3d-zen-btn{border-style:dashed}
+
+/* Başlık & Telemetri okuma şeridi (yatay tek satır, sıkışma yok) */
+.c3d-top{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-areas:"title actions" "telemetry telemetry"!important;
+  gap:10px 16px!important;align-items:center!important;overflow:visible!important;
+}
+.c3d-title{grid-area:title;min-width:0}
+.c3d-actions{grid-area:actions;justify-content:flex-end;flex-wrap:wrap}
+.c3d-telemetry{
+  grid-area:telemetry;justify-self:stretch;
+  display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:2px;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:4px 8px;
+}
+.c3d-metric{
+  display:inline-flex;align-items:baseline;gap:6px;padding:4px 12px;font-size:12px;color:var(--muted);
+  white-space:nowrap;position:relative;
+}
+.c3d-metric + .c3d-metric::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:var(--line)}
+.c3d-metric b{font-variant-numeric:tabular-nums;color:var(--ink);font-size:12.5px;font-weight:700}
+.c3d-metric.c3d-pill--flame.on{background:color-mix(in srgb,#ff7a1a 15%,var(--surface));border-radius:7px;color:#b34700}
+.c3d-metric.c3d-pill--flame.on b{color:#b34700}
+@media (max-width:1000px){
+  .c3d-top{grid-template-columns:1fr!important;grid-template-areas:"title" "telemetry" "actions"!important;justify-items:stretch;text-align:left}
+  .c3d-actions{justify-content:flex-start}
+}
+
+/* Kısayol şeridi & araç SVG ikonları */
+.chem3d-keys{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chem3d-key{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted)}
+.chem3d-key kbd{font:600 10.5px/1 var(--f-body);background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:3px 6px;color:var(--ink)}
+.m-icon--tool{color:var(--ink-2)}
+.m-icon--tool svg{width:20px;height:20px}
+.material-btn.active .m-icon--tool{background:var(--surface);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 42%,transparent)}
+
+/* Odak (Zen) Modu: sahnedeki yardımcı HUD katmanlarını gizler */
+.chem3d-stage.is-zen .chem3d-pad,
+.chem3d-stage.is-zen .chem3d-hint,
+.chem3d-stage.is-zen .chem3d-msg-hud,
+.chem3d-stage.is-zen .chem3d-held{opacity:0;pointer-events:none;transition:opacity .18s ease}
 
 [data-theme=dark] .c3d-panel .material-btn{background:var(--surface-2)}
 [data-theme=dark] .c3d-ppe-card{background:var(--surface-2)!important}
 [data-theme=dark] .c3d-ppe-card.worn{background:var(--ok-bg)!important}
 [data-theme=dark] .c3d-ppe-art{background:var(--surface)}
+[data-theme=dark] .c3d-view-btn.active,[data-theme=dark] .c3d-view-btn.active:hover{color:#0b1c14}
+[data-theme=dark] .c3d-metric.c3d-pill--flame.on,[data-theme=dark] .c3d-metric.c3d-pill--flame.on b{color:#ffb37a}
 
 @media (max-width:1000px){
   .c3d-body{grid-template-columns:1fr}
@@ -4239,4 +4283,6 @@ a.stat-link .stat-value{color:var(--brand)!important}
 }
 @media (max-width:600px){
   .c3d-panel .material-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .c3d-metric span{display:none}
+  .chem3d-keys .chem3d-key:nth-child(n+3){display:none}
 }

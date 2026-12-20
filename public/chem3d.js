@@ -31,7 +31,7 @@ const ICONS = {
   kibrit: '🔥', tripod: '🔺', termometre: '🌡️', tup: '🧪', cimbiz: '🥢', radyasyon: '☢️',
   eldiven: '🧤', gozluk: '🥽', onluk: '🥼',
 };
-export const CHEM3D_MATERIALS = [...SHELF_KEYS, ...PPE_KEYS].map(key => ({ key, name: SUBSTANCES[key].name, icon: ICONS[key] || '🧪', color: SUBSTANCES[key].color, tool: Boolean(SUBSTANCES[key].tool) }));
+export const CHEM3D_MATERIALS = [...SHELF_KEYS, ...PPE_KEYS].map(key => ({ key, name: SUBSTANCES[key].name, icon: ICONS[key] || '🧪', color: SUBSTANCES[key].color, tool: Boolean(SUBSTANCES[key].tool), kind: SUBSTANCES[key].kind || 'tool', formula: SUBSTANCES[key].formula || '' }));
 
 const TOP = 0.9;
 const TABLE = { hx: 2.65, hz: 0.94 };
@@ -52,7 +52,7 @@ const CONTENT_H = 0.36;
 const MAX_PARTICLES = 460;
 const MAX_CONTENTS = 3;
 const SHELF_COLS = 11;
-const SHELF_Y = [1.12, 1.48, 1.84];
+const SHELF_Y = [1.10, 1.48, 1.86];
 const SHELF_X = Array.from({ length: SHELF_COLS }, (_, i) => Number(((i - 5) * 0.94).toFixed(2)));
 const SHELF_Z = -5.45;
 const PLAYER_SPEED = 2.6;
@@ -67,10 +67,11 @@ const FX = {
 
 const CAM_PRESETS = {
   bench: { x: 0, z: 3.75, yaw: 0, pitch: -0.11, label: 'Ana tezgah' },
-  shelves: { x: 0, z: -2.0, yaw: 0, pitch: -0.01, label: 'Reaktif rafları' },
+  overview: { x: 0, z: 5.55, yaw: 0, pitch: -0.22, label: 'Genel bakış' },
+  shelves: { x: 0, z: -2.45, yaw: 0, pitch: 0.02, label: 'Reaktif rafları' },
   machines_l: { x: -3.25, z: 0.75, yaw: 1.25, pitch: -0.16, label: 'Damıtma & Aspiratör' },
   machines_r: { x: 3.25, z: 0.75, yaw: -1.25, pitch: -0.16, label: 'Santrifüj & Spektro' },
-  board: { x: -3.35, z: -0.3, yaw: Math.PI / 2, pitch: -0.01, label: 'Periyodik tablo' },
+  board: { x: -2.35, z: -0.3, yaw: Math.PI / 2, pitch: -0.02, label: 'Periyodik tablo' },
   ppe: { x: 4.55, z: -0.3, yaw: -Math.PI / 2, pitch: -0.04, label: 'Güvenlik askısı' },
 };
 
@@ -95,6 +96,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   // ---------- Sahne, kamera, render ----------
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdbe5e8);
+  if (THREE.FogExp2) scene.fog = new THREE.FogExp2(0xdbe5e8, 0.016);
   const camera = new THREE.PerspectiveCamera(66, width() / height(), 0.05, 42);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
@@ -177,6 +179,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
 
   // ---------- Dokular ve yardımcılar ----------
   const extraTextures = [];
+  const maxAniso = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 4);
   const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.78, ...extra });
   const canvasTex = (size, paint, repeat = 1) => {
     const c = document.createElement('canvas');
@@ -188,7 +191,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(repeat, repeat);
-    t.anisotropy = 4;
+    t.anisotropy = maxAniso;
     extraTextures.push(t);
     return t;
   };
@@ -199,6 +202,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     const ctx = c.getContext('2d');
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
     extraTextures.push(tex);
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
@@ -227,6 +231,122 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     return { mesh, draw };
   };
 
+  const SHELF_META = {
+    su: { f: 'H₂O', n: 'Saf Su', band: '#2980b9' },
+    asit: { f: 'HCl', n: 'Hidroklorik Asit', band: '#d32f2f', cap: 0xc62828 },
+    baz: { f: 'NaOH', n: 'Sodyum Hidroksit', band: '#3949ab', cap: 0x283593 },
+    fenolftalein: { f: 'Ind.', n: 'Fenolftalein', band: '#c2185b' },
+    etanol: { f: 'C₂H₅OH', n: 'Etanol', band: '#00897b' },
+    yag: { f: 'YAĞ', n: 'Zeytinyağı', band: '#d4a017' },
+    permanganat: { f: 'KMnO₄', n: 'K. Permanganat', band: '#7b1fa2', amber: true },
+    bakir_sulfat: { f: 'CuSO₄', n: 'Bakır(II) Sülfat', band: '#1976d2' },
+    gumus_nitrat: { f: 'AgNO₃', n: 'Gümüş Nitrat', band: '#455a64', amber: true },
+    potasyum_iyodur: { f: 'KI', n: 'Potasyum İyodür', band: '#ef6c00', amber: true },
+    demir3_klorur: { f: 'FeCl₃', n: 'Demir(III) Klorür', band: '#d84315', amber: true },
+    tiyosiyanat: { f: 'KSCN', n: 'P. Tiyosiyanat', band: '#b71c1c' },
+    hidrojen_peroksit: { f: 'H₂O₂', n: 'H. Peroksit (%6)', band: '#0288d1', amber: true },
+    sirke: { f: 'CH₃COOH', n: 'Asetik Asit', band: '#e65100', cap: 0xbf360c },
+    amonyak: { f: 'NH₃', n: 'Amonyak (1 M)', band: '#1565c0', cap: 0x1565c0 },
+    toz: { f: 'C₁₂H₂₂O₁₁', n: 'Şeker Tozu', band: '#546e7a' },
+    tuz: { f: 'NaCl', n: 'Sofra Tuzu', band: '#455a64' },
+    efervesan: { f: 'NaHCO₃+', n: 'Efervesan Tablet', band: '#f9a825' },
+    kabartma_tozu: { f: 'NaHCO₃', n: 'S. Bikarbonat', band: '#00838f' },
+    kalsiyum_karbonat: { f: 'CaCO₃', n: 'Kireç Tozu', band: '#6d4c41' },
+    cinko_toz: { f: 'Zn', n: 'Çinko Tozu', band: '#37474f' },
+    kagit: { f: 'FİLTRE', n: 'Süzgeç Kağıdı', band: '#558b2f' },
+    kibrit: { f: 'ATEŞ', n: 'Piezo Çakmak', band: '#c62828' },
+    tripod: { f: 'ISITMA', n: 'Üçayak & Tel', band: '#546e7a' },
+    termometre: { f: 'IR °C', n: 'Lazer Termometre', band: '#f59e0b' },
+    tup: { f: 'CAM', n: 'Deney Tüpü', band: '#0277bd' },
+    pipet: { f: '5 mL', n: 'Dereceli Pipet', band: '#00897b' },
+    buret: { f: '1 mL', n: 'Titrasyon Büreti', band: '#00695c' },
+    balon: { f: 'BALON', n: 'Cam Balon', band: '#2e7d32' },
+    cimbiz: { f: 'MAŞA', n: 'Krozet Cımbızı', band: '#455a64' },
+    radyasyon: { f: 'µSv/h', n: 'Geiger Ölçer', band: '#e65100' },
+  };
+  const chemMeta = key => {
+    const s = SUBSTANCES[key] ?? {};
+    const m = SHELF_META[key];
+    if (m) return m;
+    const f = s.formula && s.formula !== '—' ? s.formula.split(' ')[0] : 'ELM';
+    return { f, n: (s.name || key).slice(0, 18), band: '#1b6b50' };
+  };
+  const plaqueTexCache = new Map();
+  const makeShelfPlaqueTex = key => {
+    if (plaqueTexCache.has(key)) return plaqueTexCache.get(key);
+    const meta = chemMeta(key);
+    const s = SUBSTANCES[key] ?? {};
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 96;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#13221c';
+    ctx.fillRect(0, 0, 512, 96);
+    ctx.strokeStyle = '#315948';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 508, 92);
+    ctx.fillStyle = meta.band || '#1b6b50';
+    ctx.fillRect(6, 6, 12, 84);
+    const dotHex = `#${((s.color ?? 0x82f5b1) >>> 0).toString(16).padStart(6, '0')}`;
+    ctx.fillStyle = dotHex;
+    ctx.beginPath();
+    ctx.arc(38, 48, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#8ef5c0';
+    ctx.font = 'bold 28px ui-monospace, monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(meta.f, 58, 39);
+    ctx.fillStyle = '#f4fbf7';
+    ctx.font = '700 25px system-ui, sans-serif';
+    ctx.fillText(meta.n, 58, 76);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    extraTextures.push(tex);
+    plaqueTexCache.set(key, tex);
+    return tex;
+  };
+  const bottleLabelCache = new Map();
+  const makeBottleLabelTex = key => {
+    if (bottleLabelCache.has(key)) return bottleLabelCache.get(key);
+    const meta = chemMeta(key);
+    const s = SUBSTANCES[key] ?? {};
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f8faf8';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = meta.band || '#1b6b50';
+    ctx.fillRect(0, 0, 256, 22);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('OKULUM REAKTİF', 128, 16);
+    ctx.strokeStyle = '#22332c';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(2, 2, 252, 124);
+    ctx.fillStyle = '#12221b';
+    ctx.font = 'bold 34px ui-monospace, monospace';
+    ctx.fillText(meta.f, 128, 62);
+    ctx.fillStyle = '#2c4239';
+    ctx.font = '600 18px system-ui, sans-serif';
+    ctx.fillText(meta.n.slice(0, 20), 128, 92);
+    ctx.fillStyle = '#5c7066';
+    ctx.font = '13px system-ui, sans-serif';
+    const conc = s.formula && s.formula !== '—' ? s.formula : (s.kind === 'solid' ? 'Katı Reaktif' : 'Çözelti');
+    ctx.fillText(conc.slice(0, 24), 128, 114);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    extraTextures.push(tex);
+    bottleLabelCache.set(key, tex);
+    return tex;
+  };
+
   const woodTex = canvasTex(512, (g, s) => {
     g.fillStyle = '#a87449';
     g.fillRect(0, 0, s, s);
@@ -249,6 +369,18 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     g.fillStyle = 'rgba(27,107,80,0.035)';
     g.fillRect(6, 6, s / 2 - 8, s / 2 - 8);
   }, 6);
+  const backsplashTex = canvasTex(256, (g, s) => {
+    g.fillStyle = '#e2ede7';
+    g.fillRect(0, 0, s, s);
+    g.strokeStyle = '#b9ccc2';
+    g.lineWidth = 3;
+    for (let y = 0; y < s; y += 64) {
+      for (let x = 0; x < s; x += 128) {
+        const ox = ((y / 64) % 2) * 64;
+        g.strokeRect((x + ox) % s, y, 128, 64);
+      }
+    }
+  }, 5);
   const plasterTex = canvasTex(256, (g, s) => {
     g.fillStyle = '#edf2ef';
     g.fillRect(0, 0, s, s);
@@ -281,29 +413,67 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   };
   const addBox = (w, h, d, x, y, z, mat, parent = scene) => addMesh(roundedBox(w, h, d), typeof mat === 'number' ? std(mat) : mat, x, y, z, parent);
   const lathe = pts => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 40);
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, transparent: true, opacity: 0.24, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, transparent: true, opacity: 0.26, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
+  const amberGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xc27722, roughness: 0.08, transparent: true, opacity: 0.56, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide, depthWrite: false });
+
+  // Dinamik elde tutulan alet referansları (lazer termometre ekran/namlu, cımbız örneği, pipet/büret sıvısı)
+  let heldThermoScreen = null;
+  let heldThermoMuzzle = null;
+  let heldGeigerScreen = null;
+  let heldTongsSampleMesh = null;
+  let heldDispenseFill = null;
 
   // ---------- Eşya modelleri (raf, el ve elde tutulan) ----------
-  const itemModel = key => {
+  const itemModel = (key, forHand = false) => {
     const s = SUBSTANCES[key] ?? {};
+    const meta = chemMeta(key);
     const g = new THREE.Group();
     if (!s.tool && s.kind === 'liquid') {
-      g.add(new THREE.Mesh(lathe([[0, -0.12], [0.065, -0.12], [0.07, -0.1], [0.07, 0.04], [0, 0.04]]), new THREE.MeshPhysicalMaterial({ color: s.color, roughness: 0.15, transparent: true, opacity: 0.85 })));
-      g.add(new THREE.Mesh(lathe([[0, -0.13], [0.07, -0.13], [0.078, -0.115], [0.078, 0.05], [0.036, 0.085], [0.03, 0.12], [0.03, 0.14], [0, 0.14]]), glassMat));
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.04, 20), new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.45 }));
-      cap.position.y = 0.16;
-      g.add(cap);
+      const bottleGlass = meta.amber ? amberGlassMat : glassMat;
+      g.add(new THREE.Mesh(lathe([[0, -0.12], [0.065, -0.12], [0.07, -0.1], [0.07, 0.035], [0, 0.035]]), new THREE.MeshPhysicalMaterial({ color: s.color, roughness: 0.14, transparent: true, opacity: 0.86 })));
+      g.add(new THREE.Mesh(lathe([[0, -0.13], [0.07, -0.13], [0.078, -0.115], [0.078, 0.055], [0.036, 0.088], [0.03, 0.12], [0.03, 0.14], [0, 0.14]]), bottleGlass));
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.035, 0.012, 20), std(meta.cap ?? 0x263238, { roughness: 0.4 }));
+      collar.position.y = 0.135;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.042, 20), std(meta.cap ?? 0x263238, { roughness: 0.42 }));
+      cap.position.y = 0.162;
+      const lbl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0805, 0.0805, 0.11, 24, 1, true, -0.95, 1.9),
+        new THREE.MeshStandardMaterial({ map: makeBottleLabelTex(key), roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+      );
+      lbl.position.y = -0.032;
+      g.add(collar, cap, lbl);
       return g;
     }
-    if (!s.tool) {
-      addMesh(roundedBox(0.09, 0.07, 0.09), new THREE.MeshStandardMaterial({ color: s.color ?? 0xcccccc, roughness: 0.6 }), 0, 0.035, 0, g);
+    if (!s.tool && key !== 'kagit') {
+      // Geniş ağızlı cam katı reaktif kavanozu + görünür toz/kristal + kapak + ön etiket
+      const jarGlass = glassMat;
+      addMesh(new THREE.CylinderGeometry(0.052, 0.052, 0.078, 20), std(s.color ?? 0xe8e8e8, { roughness: 0.72 }), 0, 0.045, 0, g);
+      g.add(new THREE.Mesh(lathe([[0, 0], [0.054, 0], [0.06, 0.012], [0.06, 0.11], [0.048, 0.128], [0.048, 0.145], [0, 0.145]]), jarGlass));
+      addMesh(new THREE.CylinderGeometry(0.051, 0.051, 0.032, 20), darkMetalMat, 0, 0.156, 0, g);
+      const jLbl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.062, 0.062, 0.082, 20, 1, true, -0.9, 1.8),
+        new THREE.MeshStandardMaterial({ map: makeBottleLabelTex(key), roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+      );
+      jLbl.position.y = 0.062;
+      g.add(jLbl);
       return g;
     }
-    const metal = new THREE.MeshStandardMaterial({ color: 0x6b6b6b, metalness: 0.7, roughness: 0.4 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x7b8891, metalness: 0.75, roughness: 0.34 });
     switch (key) {
-      case 'kibrit':
-        addMesh(roundedBox(0.2, 0.04, 0.05), new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.5 }), 0, 0.02, 0, g);
+      case 'kagit': {
+        addMesh(roundedBox(0.15, 0.042, 0.12), std(0xf2f5f3, { roughness: 0.5 }), 0, 0.021, 0, g);
+        addMesh(roundedBox(0.152, 0.01, 0.122), std(0x1b6b50, { roughness: 0.45 }), 0, 0.042, 0, g);
+        addMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.006, 24), std(0xffffff, { roughness: 0.85 }), 0, 0.05, 0, g);
         break;
+      }
+      case 'kibrit': {
+        // Piezo uzun namlulu laboratuvar ateşleyici
+        addMesh(roundedBox(0.042, 0.036, 0.15), std(0xc62828, { roughness: 0.42 }), 0, 0.024, 0.04, g);
+        addMesh(roundedBox(0.026, 0.024, 0.04), darkMetalMat, 0, 0.016, 0.01, g);
+        addMesh(new THREE.CylinderGeometry(0.009, 0.011, 0.15, 12), steelMat, 0, 0.028, -0.09, g).rotation.x = Math.PI / 2;
+        addMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.022, 12), brassMat, 0, 0.028, -0.165, g).rotation.x = Math.PI / 2;
+        break;
+      }
       case 'tripod': {
         for (let k = 0; k < 3; k += 1) {
           const a = (k / 3) * Math.PI * 2;
@@ -321,33 +491,123 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
         g.add(r, gz);
         break;
       }
-      case 'termometre':
-        addMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 12), new THREE.MeshStandardMaterial({ color: 0x263238 }), 0, 0.11, 0, g);
-        addMesh(new THREE.SphereGeometry(0.02, 12, 12), new THREE.MeshStandardMaterial({ color: 0xe53935 }), 0, 0.01, 0, g);
-        addMesh(roundedBox(0.05, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: 0x9ff5b0 }), 0, 0.14, 0.012, g);
+      case 'termometre': {
+        // Ergonomik tabanca tipi Kızılötesi Lazer Termometre (9 parça + arka OLED ekran + namlu işaretçisi)
+        const gunGroup = new THREE.Group();
+        const bodyYellow = std(0xf59e0b, { roughness: 0.36, metalness: 0.12 });
+        const gripRubber = std(0x1f2a30, { roughness: 0.72 });
+        const triggerRed = std(0xe53935, { roughness: 0.4 });
+        // Taban / tutamak (hafif açılı)
+        const handle = addMesh(roundedBox(0.042, 0.135, 0.052), gripRubber, 0, 0.068, 0.025, gunGroup);
+        handle.rotation.x = 0.24;
+        addMesh(roundedBox(0.046, 0.016, 0.058), darkMetalMat, 0, 0.008, 0.042, gunGroup);
+        // Tetik
+        const trig = addMesh(roundedBox(0.016, 0.038, 0.024), triggerRed, 0, 0.105, -0.018, gunGroup);
+        trig.rotation.x = 0.3;
+        // Üst gövde & sarı koruyucu kapak
+        addMesh(roundedBox(0.062, 0.062, 0.155), bodyYellow, 0, 0.158, -0.022, gunGroup);
+        addMesh(roundedBox(0.054, 0.032, 0.12), darkMetalMat, 0, 0.142, -0.024, gunGroup);
+        // Ön optik namlu, IR Fresnel lens ve lazer diyotu
+        addMesh(new THREE.CylinderGeometry(0.026, 0.028, 0.024, 18), darkMetalMat, 0, 0.162, -0.108, gunGroup).rotation.x = Math.PI / 2;
+        addMesh(new THREE.CylinderGeometry(0.016, 0.016, 0.008, 16), std(0x4fc3f7, { roughness: 0.1, metalness: 0.4 }), 0, 0.156, -0.121, gunGroup).rotation.x = Math.PI / 2;
+        addMesh(new THREE.SphereGeometry(0.006, 10, 10), new THREE.MeshBasicMaterial({ color: 0xff2b2b }), 0, 0.178, -0.121, gunGroup);
+        // Arka eğimli dijital OLED ekran
+        addMesh(roundedBox(0.064, 0.052, 0.018), darkMetalMat, 0, 0.164, 0.062, gunGroup).rotation.x = -0.32;
+        const tScreen = makeScreenPanel(0.054, 0.038, '#081512');
+        tScreen.draw('LAZER IR', '— °C', '#86f5bf', 'Nişan alın');
+        tScreen.mesh.position.set(0, 0.166, 0.0725);
+        tScreen.mesh.rotation.x = -0.32;
+        gunGroup.add(tScreen.mesh);
+        // Namlu ucu işaretçisi
+        const muzzle = new THREE.Group();
+        muzzle.position.set(0, 0.178, -0.125);
+        gunGroup.add(muzzle);
+        if (!forHand) gunGroup.rotation.y = 0.62;
+        if (forHand) {
+          heldThermoScreen = tScreen;
+          heldThermoMuzzle = muzzle;
+        }
+        g.add(gunGroup);
         break;
+      }
       case 'tup':
         g.add(new THREE.Mesh(lathe([[0, -0.2], [0.1, -0.2], [0.126, -0.19], [0.13, -0.17], [0.13, 0.19], [0.136, 0.2], [0.138, 0.21]]), glassMat));
         break;
-      case 'cimbiz':
-        addMesh(roundedBox(0.012, 0.012, 0.24), metal, -0.018, 0, 0, g);
-        addMesh(roundedBox(0.012, 0.012, 0.24), metal, 0.018, 0, 0, g);
+      case 'cimbiz': {
+        // Krozet maşası / paslanmaz çelik cımbız
+        const c1 = addMesh(roundedBox(0.011, 0.012, 0.25), steelMat, -0.014, 0.02, -0.02, g);
+        c1.rotation.y = -0.06;
+        const c2 = addMesh(roundedBox(0.011, 0.012, 0.25), steelMat, 0.014, 0.02, -0.02, g);
+        c2.rotation.y = 0.06;
+        addMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 12), brassMat, 0, 0.02, 0.02, g);
+        const h1 = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 8, 18), steelMat);
+        h1.rotation.x = Math.PI / 2; h1.position.set(-0.022, 0.02, 0.11);
+        const h2 = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 8, 18), steelMat);
+        h2.rotation.x = Math.PI / 2; h2.position.set(0.022, 0.02, 0.11);
+        g.add(h1, h2);
+        if (forHand) {
+          const sampleCube = addMesh(roundedBox(0.036, 0.036, 0.036), std(0xffd600, { emissive: 0x554400 }), 0, 0.02, -0.145, g);
+          sampleCube.visible = Boolean(tongsSample);
+          heldTongsSampleMesh = sampleCube;
+        }
         break;
-      case 'radyasyon':
-        addMesh(roundedBox(0.14, 0.08, 0.1), std(0x424242), 0, 0.04, 0, g);
-        addMesh(new THREE.CircleGeometry(0.03, 16), new THREE.MeshBasicMaterial({ color: 0xffd600 }), 0, 0.04, 0.052, g);
+      }
+      case 'radyasyon': {
+        // Geiger-Müller Sayaç + LCD Ekran + Trefoil Rozet + El Probu
+        addMesh(roundedBox(0.15, 0.068, 0.115), std(0xf59e0b, { roughness: 0.42 }), 0, 0.036, 0.01, g);
+        addMesh(roundedBox(0.158, 0.022, 0.122), darkMetalMat, 0, 0.012, 0.01, g);
+        const gScreen = makeScreenPanel(0.105, 0.048, '#0b1812');
+        gScreen.draw('GEIGER', '0.12 µSv', '#ffe066', 'İzleniyor');
+        gScreen.mesh.position.set(-0.015, 0.072, 0.012);
+        gScreen.mesh.rotation.x = -Math.PI / 2 + 0.12;
+        g.add(gScreen.mesh);
+        addMesh(new THREE.CylinderGeometry(0.016, 0.016, 0.01, 16), std(0xffd600), 0.052, 0.071, 0.03, g);
+        addMesh(new THREE.CylinderGeometry(0.013, 0.015, 0.16, 12), darkMetalMat, 0.095, 0.042, -0.02, g).rotation.x = Math.PI / 2;
+        addMesh(new THREE.CylinderGeometry(0.017, 0.017, 0.03, 14), steelMat, 0.095, 0.042, -0.105, g).rotation.x = Math.PI / 2;
+        if (forHand) heldGeigerScreen = gScreen;
         break;
-      case 'tarti':
-        addMesh(roundedBox(0.2, 0.03, 0.2), std(0x607d8b), 0, 0.015, 0, g);
+      }
+      case 'tarti': {
+        addMesh(roundedBox(0.22, 0.028, 0.18), labWhiteMat, 0, 0.014, 0, g);
+        addMesh(roundedBox(0.14, 0.008, 0.11), steelMat, 0, 0.03, -0.015, g);
+        addMesh(roundedBox(0.11, 0.012, 0.036), darkMetalMat, 0, 0.028, 0.062, g);
         break;
-      case 'pipet':
-        addMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 8), std(0xe3f2fd, { roughness: 0.2 }), 0, 0.15, 0, g);
-        addMesh(new THREE.SphereGeometry(0.022, 14, 14), std(0x90caf9, { roughness: 0.3 }), 0, 0.32, 0, g);
+      }
+      case 'pipet': {
+        addMesh(new THREE.CylinderGeometry(0.012, 0.005, 0.30, 12), glassMat, 0, 0.16, 0, g);
+        addMesh(new THREE.SphereGeometry(0.024, 14, 14), std(0x1e88e5, { roughness: 0.45 }), 0, 0.33, 0, g);
+        addMesh(new THREE.CylinderGeometry(0.015, 0.015, 0.018, 12), darkMetalMat, 0, 0.305, 0, g);
+        for (let t = 0; t < 4; t += 1) {
+          addMesh(new THREE.BoxGeometry(0.016, 0.002, 0.002), new THREE.MeshBasicMaterial({ color: 0xe3f2fd }), 0.009, 0.11 + t * 0.042, 0, g);
+        }
+        const pFill = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.0085, 0.004, 0.16, 10),
+          new THREE.MeshPhysicalMaterial({ color: 0x4a90e2, roughness: 0.15, transparent: true, opacity: 0.85 })
+        );
+        pFill.position.y = 0.11;
+        pFill.visible = false;
+        g.add(pFill);
+        if (forHand) heldDispenseFill = pFill;
         break;
-      case 'buret':
-        addMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 10), std(0xcfd8dc, { roughness: 0.2 }), 0, 0.18, 0, g);
-        addMesh(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 6), std(0x607d8b), 0, 0.0, 0.02, g);
+      }
+      case 'buret': {
+        addMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.36, 14), glassMat, 0, 0.2, 0, g);
+        addMesh(new THREE.CylinderGeometry(0.019, 0.014, 0.024, 12), std(0x00897b, { roughness: 0.38 }), 0, 0.06, 0, g);
+        addMesh(roundedBox(0.045, 0.01, 0.01), std(0x00897b), 0.012, 0.06, 0.014, g);
+        addMesh(new THREE.CylinderGeometry(0.004, 0.0025, 0.06, 8), glassMat, 0, 0.02, 0, g);
+        for (let t = 0; t < 6; t += 1) {
+          addMesh(new THREE.BoxGeometry(0.018, 0.002, 0.002), new THREE.MeshBasicMaterial({ color: 0xcfd8dc }), 0.011, 0.1 + t * 0.044, 0, g);
+        }
+        const bFill = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.0105, 0.0105, 0.22, 10),
+          new THREE.MeshPhysicalMaterial({ color: 0x4a90e2, roughness: 0.15, transparent: true, opacity: 0.85 })
+        );
+        bFill.position.y = 0.19;
+        bFill.visible = false;
+        g.add(bFill);
+        if (forHand) heldDispenseFill = bFill;
         break;
+      }
       case 'balon':
         g.add(new THREE.Mesh(lathe([[0, -0.2], [0.12, -0.2], [0.16, -0.1], [0.17, 0], [0.08, 0.08], [0.07, 0.2], [0.075, 0.22]]), glassMat));
         break;
@@ -367,6 +627,39 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   addBox(0.14, 4.25, 14.8, -8.2, 2.125, 1.2, plasterMat);
   addBox(0.14, 4.25, 14.8, 8.2, 2.125, 1.2, plasterMat);
   addBox(16.8, 0.14, 14.8, 0, 4.25, 1.2, plasterMat);
+  // Duvar süpürgelikleri
+  addBox(16.6, 0.14, 0.04, 0, 0.07, -5.96, darkMetalMat);
+  addBox(0.04, 0.14, 14.6, -8.11, 0.07, 1.2, darkMetalMat);
+  addBox(0.04, 0.14, 14.6, 8.11, 0.07, 1.2, darkMetalMat);
+
+  // Panoramik üst gün ışığı laboratuvar pencereleri (yan duvarların üst bandı)
+  const buildLabWindow = (wx, wz, side) => {
+    const wg = new THREE.Group();
+    wg.position.set(wx, 3.12, wz);
+    wg.rotation.y = side * Math.PI / 2;
+    addBox(2.6, 1.28, 0.06, 0, 0, 0, darkMetalMat, wg);
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 256;
+    skyCanvas.height = 128;
+    const sc = skyCanvas.getContext('2d');
+    const grad = sc.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, '#a9daf7');
+    grad.addColorStop(1, '#f0f8ff');
+    sc.fillStyle = grad;
+    sc.fillRect(0, 0, 256, 128);
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    extraTextures.push(skyTex);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.44, 1.12), new THREE.MeshBasicMaterial({ map: skyTex }));
+    pane.position.z = 0.035;
+    wg.add(pane);
+    [-0.8, 0, 0.8].forEach(mx => addBox(0.04, 1.14, 0.03, mx, 0, 0.04, darkMetalMat, wg));
+    addBox(2.46, 0.04, 0.03, 0, 0.04, 0.04, darkMetalMat, wg);
+    scene.add(wg);
+  };
+  buildLabWindow(-8.08, 4.35, 1);
+  buildLabWindow(8.08, 4.35, -1);
+  buildLabWindow(8.08, -3.55, -1);
 
   // Tavan LED armatürleri (geniş salon için homojen aydınlatma)
   [-4.6, 0, 4.6].forEach(lx => {
@@ -376,35 +669,149 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     });
   });
 
-  // Arka duvar fayans bandı & göz hizasında geniş reaktif rafları
-  addBox(11.6, 2.15, 0.03, 0, 1.68, -5.96, std(0xd7e6df, { roughness: 0.36 }));
+  // Arka duvar fayans bandı, anlık saat + dijital kronometre, GHS güvenlik posteri & ilk yardım dolabı
+  const backsplashMat = new THREE.MeshStandardMaterial({ map: backsplashTex, roughness: 0.24, metalness: 0.04 });
+  addBox(12.2, 2.35, 0.03, 0, 1.65, -5.96, backsplashMat);
+  // Alüminyum dikey raf dikmeleri
+  [-5.35, -1.8, 1.8, 5.35].forEach(ux => {
+    addBox(0.045, 2.0, 0.04, ux, 1.68, -5.93, steelMat);
+  });
+
+  // Göz hizasında 3 katlı reaktif rafları + bireysel yüksek DPI açılı plaka etiketleri + raf altı LED şeridi
   SHELF_Y.forEach((y, rowIdx) => {
     addBox(10.8, 0.055, 0.56, 0, y, SHELF_Z, woodMat);
     addBox(10.8, 0.018, 0.02, 0, y + 0.04, SHELF_Z + 0.26, steelMat);
-    const strip = document.createElement('canvas');
-    strip.width = 1024;
-    strip.height = 48;
-    const sctx = strip.getContext('2d');
-    sctx.fillStyle = '#1b3129';
-    sctx.fillRect(0, 0, 1024, 48);
-    sctx.fillStyle = '#a7f0cb';
-    sctx.font = 'bold 17px system-ui, sans-serif';
-    sctx.textAlign = 'center';
+    if (rowIdx > 0) {
+      addMesh(new THREE.PlaneGeometry(10.4, 0.032), new THREE.MeshBasicMaterial({ color: 0xeafff4 }), 0, y - 0.03, SHELF_Z + 0.14).rotation.x = Math.PI / 2;
+    }
+    [-5.35, -1.8, 1.8, 5.35].forEach(ux => {
+      addBox(0.035, 0.03, 0.52, ux, y - 0.042, SHELF_Z - 0.04, darkMetalMat);
+    });
     for (let c = 0; c < SHELF_COLS; c += 1) {
       const k = SHELF_KEYS[rowIdx * SHELF_COLS + c];
       if (!k) continue;
-      const sub = SUBSTANCES[k];
-      const lbl = sub.formula && sub.formula !== '—' ? sub.formula.split(' ')[0] : sub.name.split(' ')[0];
-      const px = ((c + 0.5) / SHELF_COLS) * 1024;
-      sctx.fillText(lbl, px, 30);
+      const plaqueHolder = new THREE.Group();
+      plaqueHolder.position.set(SHELF_X[c], y - 0.014, SHELF_Z + 0.294);
+      plaqueHolder.rotation.x = -0.18;
+      addBox(0.86, 0.198, 0.014, 0, 0, -0.008, darkMetalMat, plaqueHolder);
+      const face = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.84, 0.185),
+        new THREE.MeshBasicMaterial({ map: makeShelfPlaqueTex(k), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+      );
+      plaqueHolder.add(face);
+      scene.add(plaqueHolder);
     }
-    const stripTex = new THREE.CanvasTexture(strip);
-    stripTex.colorSpace = THREE.SRGBColorSpace;
-    extraTextures.push(stripTex);
-    addMesh(new THREE.PlaneGeometry(10.4, 0.052), new THREE.MeshBasicMaterial({ map: stripTex }), 0, y, SHELF_Z + 0.285);
   });
 
-  // Ana deney masası: geniş epoksi tezgah + meşe alt dolaplar + çekmece kulpları
+  // Gerçek zamanlı analog duvar saati & dijital laboratuvar kronometresi (arka duvar sağ üst)
+  const clockCanvas = document.createElement('canvas');
+  clockCanvas.width = 256;
+  clockCanvas.height = 256;
+  const clockCtx = clockCanvas.getContext('2d');
+  const clockTex = new THREE.CanvasTexture(clockCanvas);
+  clockTex.colorSpace = THREE.SRGBColorSpace;
+  clockTex.anisotropy = maxAniso;
+  extraTextures.push(clockTex);
+  addMesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 32), darkMetalMat, 6.2, 2.95, -5.94).rotation.x = Math.PI / 2;
+  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.29, 32), new THREE.MeshBasicMaterial({ map: clockTex }));
+  clockFace.position.set(6.2, 2.95, -5.915);
+  scene.add(clockFace);
+  const timerScreen = makeScreenPanel(0.56, 0.22, '#0a1713');
+  timerScreen.draw('LAB SÜRESİ', '00:00', '#86f5bf', 'Aktif oturum');
+  addBox(0.62, 0.26, 0.04, 6.2, 2.42, -5.94, darkMetalMat);
+  timerScreen.mesh.position.set(6.2, 2.42, -5.915);
+  scene.add(timerScreen.mesh);
+  let lastClockSec = -1;
+  const updateWallClock = () => {
+    const d = new Date();
+    const sec = d.getSeconds();
+    if (sec === lastClockSec) return;
+    lastClockSec = sec;
+    const min = d.getMinutes() + sec / 60;
+    const hr = (d.getHours() % 12) + min / 60;
+    clockCtx.fillStyle = '#f8fbf9';
+    clockCtx.fillRect(0, 0, 256, 256);
+    clockCtx.strokeStyle = '#1b6b50';
+    clockCtx.lineWidth = 6;
+    clockCtx.beginPath(); clockCtx.arc(128, 128, 118, 0, Math.PI * 2); clockCtx.stroke();
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      clockCtx.strokeStyle = '#20322b';
+      clockCtx.lineWidth = i % 3 === 0 ? 5 : 2.5;
+      clockCtx.beginPath();
+      clockCtx.moveTo(128 + Math.cos(a) * 94, 128 + Math.sin(a) * 94);
+      clockCtx.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108);
+      clockCtx.stroke();
+    }
+    const drawHand = (ang, len, lw, col) => {
+      clockCtx.strokeStyle = col;
+      clockCtx.lineWidth = lw;
+      clockCtx.lineCap = 'round';
+      clockCtx.beginPath();
+      clockCtx.moveTo(128, 128);
+      clockCtx.lineTo(128 + Math.cos(ang) * len, 128 + Math.sin(ang) * len);
+      clockCtx.stroke();
+    };
+    drawHand((hr / 12) * Math.PI * 2 - Math.PI / 2, 62, 7, '#182420');
+    drawHand((min / 60) * Math.PI * 2 - Math.PI / 2, 88, 5, '#1b6b50');
+    drawHand((sec / 60) * Math.PI * 2 - Math.PI / 2, 98, 2.5, '#d32f2f');
+    clockTex.needsUpdate = true;
+    const elapsed = Math.floor(time);
+    const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const ss = String(elapsed % 60).padStart(2, '0');
+    timerScreen.draw('LAB SÜRESİ', `${mm}:${ss}`, '#86f5bf', 'Çekirdek oturum');
+  };
+
+  // Yüksek DPI GHS Güvenlik Posteri & İlk Yardım / Göz Duşu Dolabı
+  const posterCanvas = document.createElement('canvas');
+  posterCanvas.width = 512;
+  posterCanvas.height = 640;
+  const pctx = posterCanvas.getContext('2d');
+  pctx.fillStyle = '#ffffff';
+  pctx.fillRect(0, 0, 512, 640);
+  pctx.fillStyle = '#1b6b50';
+  pctx.fillRect(0, 0, 512, 86);
+  pctx.fillStyle = '#ffffff';
+  pctx.font = 'bold 28px system-ui, sans-serif';
+  pctx.textAlign = 'center';
+  pctx.fillText('LABORATUVAR GÜVENLİK KURALLARI', 256, 52);
+  const rules = [
+    ['1. KKD Giyin', 'Gözlük, nitril eldiven ve önlük takılı olmadan deney yapmayın.', '#1e88e5'],
+    ['2. Asit Seyreltme', 'Her zaman asidi yavaşça suyun üzerine dökün; tersini yapmayın.', '#d32f2f'],
+    ['3. Isıtma & Alev', 'Üçayak ve amyant teli kurulu olmadan brülörü çalıştırmayın.', '#ef6c00'],
+    ['4. Çeker Aspiratör', 'Gaz, duman veya buhar çıkışında aspiratörü açın.', '#00897b'],
+    ['5. Radyoaktif Örnek', 'Radyoaktif kaplara yalnızca krozet cımbızı ile dokunun.', '#f9a825'],
+  ];
+  rules.forEach(([t, d, col], idx) => {
+    const ry = 128 + idx * 96;
+    pctx.fillStyle = '#f2f7f4';
+    pctx.fillRect(24, ry - 26, 464, 78);
+    pctx.fillStyle = col;
+    pctx.fillRect(24, ry - 26, 10, 78);
+    pctx.fillStyle = '#162720';
+    pctx.font = 'bold 22px system-ui, sans-serif';
+    pctx.textAlign = 'left';
+    pctx.fillText(t, 48, ry + 4);
+    pctx.fillStyle = '#486056';
+    pctx.font = '16px system-ui, sans-serif';
+    pctx.fillText(d.slice(0, 50), 48, ry + 32);
+  });
+  const posterTex = new THREE.CanvasTexture(posterCanvas);
+  posterTex.colorSpace = THREE.SRGBColorSpace;
+  posterTex.anisotropy = maxAniso;
+  extraTextures.push(posterTex);
+  addBox(1.16, 1.44, 0.03, 8.09, 2.05, 2.05, darkMetalMat);
+  const posterMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 1.35), new THREE.MeshBasicMaterial({ map: posterTex }));
+  posterMesh.position.set(8.068, 2.05, 2.05);
+  posterMesh.rotation.y = -Math.PI / 2;
+  scene.add(posterMesh);
+
+  // Acil İlk Yardım / Göz Duşu Dolabı (Evye üstü)
+  addBox(0.58, 0.68, 0.22, SINK_POS[0], 1.78, -5.85, labWhiteMat);
+  addBox(0.08, 0.26, 0.02, SINK_POS[0], 1.78, -5.73, std(0x1b6b50));
+  addBox(0.26, 0.08, 0.02, SINK_POS[0], 1.78, -5.73, std(0x1b6b50));
+
+  // Ana deney masası: geniş epoksi tezgah + silikon tepkime matı + meşe alt dolaplar + çekmece kulpları
   const buildBench = (cx, cz, hx, hz, cabinets = 3) => {
     addBox(hx * 2, 0.07, hz * 2, cx, TOP - 0.035, cz, epoxyMat);
     addBox(hx * 2 + 0.02, 0.03, hz * 2 + 0.02, cx, TOP - 0.075, cz, woodMat);
@@ -422,6 +829,45 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   buildBench(0, 0, TABLE.hx, TABLE.hz, 6);
   buildBench(LEFT_BENCH.x, LEFT_BENCH.z, LEFT_BENCH.hx, LEFT_BENCH.hz, 4);
   buildBench(RIGHT_BENCH.x, RIGHT_BENCH.z, RIGHT_BENCH.hx, RIGHT_BENCH.hz, 4);
+
+  // Merkez tezgah üstü metrik silikon çalışma matı & gaz vanası tareti
+  const matCanvas = document.createElement('canvas');
+  matCanvas.width = 1024;
+  matCanvas.height = 384;
+  const mctx = matCanvas.getContext('2d');
+  mctx.fillStyle = '#1d2b30';
+  mctx.fillRect(0, 0, 1024, 384);
+  mctx.strokeStyle = 'rgba(130, 245, 177, 0.25)';
+  mctx.lineWidth = 4;
+  mctx.strokeRect(10, 10, 1004, 364);
+  mctx.strokeStyle = 'rgba(255, 152, 0, 0.45)';
+  mctx.lineWidth = 3;
+  mctx.beginPath(); mctx.arc(512, 192, 68, 0, Math.PI * 2); mctx.stroke();
+  mctx.fillStyle = 'rgba(220, 242, 232, 0.42)';
+  mctx.font = 'bold 18px system-ui, sans-serif';
+  mctx.textAlign = 'center';
+  mctx.fillText('ISITMA VE TEPKİME ALANI', 512, 342);
+  for (let gx = 40; gx <= 984; gx += 32) {
+    mctx.fillStyle = gx % 128 === 0 ? 'rgba(130,245,177,0.45)' : 'rgba(130,245,177,0.2)';
+    mctx.fillRect(gx, 360, 2, gx % 128 === 0 ? 16 : 8);
+  }
+  const benchMatTex = new THREE.CanvasTexture(matCanvas);
+  benchMatTex.colorSpace = THREE.SRGBColorSpace;
+  benchMatTex.anisotropy = maxAniso;
+  extraTextures.push(benchMatTex);
+  const workMat = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.85, 1.15),
+    new THREE.MeshStandardMaterial({ map: benchMatTex, roughness: 0.72, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+  );
+  workMat.rotation.x = -Math.PI / 2;
+  workMat.position.set(0, TOP + 0.002, 0);
+  workMat.receiveShadow = true;
+  scene.add(workMat);
+
+  // Pirinç gaz vanası tareti & brülör bağlantı hortumu
+  addMesh(new THREE.CylinderGeometry(0.036, 0.042, 0.14, 16), steelMat, 0.34, TOP + 0.07, -0.32);
+  addMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.05, 10), brassMat, 0.34, TOP + 0.14, -0.32);
+  addMesh(new THREE.CylinderGeometry(0.01, 0.01, 0.36, 10), std(0x1f262a, { roughness: 0.75 }), 0.22, TOP + 0.04, -0.14).rotation.set(0.18, -0.58, Math.PI / 2);
 
   // Paslanmaz tüp standı (ana masadaki tüpler için)
   const tubeRackGroup = new THREE.Group();
@@ -530,7 +976,8 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     const col = i % SHELF_COLS;
     const s = SUBSTANCES[key];
     const group = itemModel(key);
-    group.position.set(SHELF_X[col], SHELF_Y[row] + (s.tool ? 0.03 : 0.15), SHELF_Z);
+    const yOff = (key === 'tup' || key === 'balon') ? 0.228 : (!s.tool && s.kind === 'liquid') ? 0.156 : 0.03;
+    group.position.set(SHELF_X[col], SHELF_Y[row] + yOff, SHELF_Z);
     group.userData = { kind: 'bottle', key };
     scene.add(group);
     bottles.push(group);
@@ -847,7 +1294,10 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     const content = new THREE.Mesh(lathe(TUBE_INNER), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.12, transparent: true, opacity: 0.9, clearcoat: 0.6 }));
     content.visible = false;
     content.position.y = -0.18;
-    root.add(glass, content);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(shape === 'flask' ? 0.072 : 0.132, 0.006, 8, 28), glassMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = shape === 'flask' ? 0.22 : 0.21;
+    root.add(glass, content, rim);
     [0.05, 0.1, 0.15, 0.19].forEach((y, i) => {
       const mark = new THREE.Mesh(new THREE.BoxGeometry(i % 2 ? 0.03 : 0.05, 0.003, 0.003), new THREE.MeshBasicMaterial({ color: 0xcfd8dc }));
       mark.position.set(0.14, y - 0.05, 0);
@@ -877,17 +1327,19 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
 
   // ---------- İspirto / Bunsen ocağı, üçayak, amyant teli ----------
   const burner = new THREE.Group();
-  addMesh(new THREE.CylinderGeometry(0.16, 0.2, 0.11, 24), steelMat, 0, 0.055, 0, burner);
-  addMesh(new THREE.CylinderGeometry(0.06, 0.09, 0.04, 20), brassMat, 0, 0.13, 0, burner);
-  addMesh(new THREE.CylinderGeometry(0.028, 0.032, 0.06, 16), brassMat, 0, 0.17, 0, burner);
-  addMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.04, 12), std(0xd32f2f), 0.12, 0.08, 0.08, burner).rotation.z = Math.PI / 2;
+  addMesh(new THREE.CylinderGeometry(0.16, 0.21, 0.08, 24), darkMetalMat, 0, 0.04, 0, burner);
+  addMesh(new THREE.CylinderGeometry(0.12, 0.155, 0.045, 24), steelMat, 0, 0.10, 0, burner);
+  addMesh(new THREE.CylinderGeometry(0.055, 0.08, 0.045, 20), brassMat, 0, 0.14, 0, burner);
+  addMesh(new THREE.CylinderGeometry(0.032, 0.032, 0.025, 16), darkMetalMat, 0, 0.165, 0, burner);
+  addMesh(new THREE.CylinderGeometry(0.026, 0.03, 0.055, 16), brassMat, 0, 0.195, 0, burner);
+  addMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.04, 12), std(0xd32f2f), 0.13, 0.075, 0.08, burner).rotation.z = Math.PI / 2;
   const flame = new THREE.Group();
   const outerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 16), new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5500, emissiveIntensity: 0.9, transparent: true, opacity: 0.85 }));
   outerFlame.position.y = 0.15;
   const innerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.16, 14), new THREE.MeshStandardMaterial({ color: 0x64d8ff, emissive: 0x29b6f6, emissiveIntensity: 1 }));
   innerFlame.position.y = 0.095;
   flame.add(outerFlame, innerFlame);
-  flame.position.y = 0.19;
+  flame.position.y = 0.22;
   flame.visible = false;
   burner.add(flame);
   burner.position.set(BURNER_POS[0], TOP, BURNER_POS[1]);
@@ -1045,6 +1497,28 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     rig.thumb.distal.rotation.x = -thumbCurl * 0.85;
   };
 
+  // Lazerli termometre aktif nişan ışını & lazer noktası
+  const laserBeamGroup = new THREE.Group();
+  const laserBeamCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0022, 0.0022, 1, 8),
+    new THREE.MeshBasicMaterial({ color: 0xff2b2b, transparent: true, opacity: 0.85 })
+  );
+  laserBeamCyl.rotation.x = Math.PI / 2;
+  laserBeamGroup.add(laserBeamCyl);
+  laserBeamGroup.visible = false;
+  scene.add(laserBeamGroup);
+  const laserDot = new THREE.Group();
+  laserDot.add(new THREE.Mesh(
+    new THREE.SphereGeometry(0.019, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0xff3b30 })
+  ));
+  laserDot.add(new THREE.Mesh(
+    new THREE.SphereGeometry(0.04, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0xff1744, transparent: true, opacity: 0.34 })
+  ));
+  laserDot.visible = false;
+  scene.add(laserDot);
+
   let heldShown = null;
   let heldObj = null;
   let heldEquipProgress = 1;
@@ -1052,12 +1526,27 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     if (heldKey === heldShown) return;
     if (heldObj) { rightRig.wrist.remove(heldObj); heldObj.traverse(o => o.geometry?.dispose()); }
     heldObj = null;
+    heldThermoScreen = null;
+    heldThermoMuzzle = null;
+    heldGeigerScreen = null;
+    heldTongsSampleMesh = null;
+    heldDispenseFill = null;
     heldShown = heldKey;
     if (heldKey) {
-      heldObj = itemModel(heldKey);
-      heldObj.position.set(-0.015, 0.04, -0.075);
-      heldObj.rotation.set(-0.42, 0.15, 0.08);
-      heldObj.scale.setScalar(0.76);
+      heldObj = itemModel(heldKey, true);
+      if (heldKey === 'termometre') {
+        heldObj.position.set(-0.018, 0.028, -0.088);
+        heldObj.rotation.set(0.16, 0.06, 0.04);
+        heldObj.scale.setScalar(0.84);
+      } else if (heldKey === 'radyasyon') {
+        heldObj.position.set(-0.015, 0.045, -0.09);
+        heldObj.rotation.set(-0.22, 0.08, 0.05);
+        heldObj.scale.setScalar(0.82);
+      } else {
+        heldObj.position.set(-0.015, 0.04, -0.075);
+        heldObj.rotation.set(-0.42, 0.15, 0.08);
+        heldObj.scale.setScalar(0.76);
+      }
       rightRig.wrist.add(heldObj);
       heldEquipProgress = 0;
     }
@@ -1135,6 +1624,8 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   const _vGoal = new THREE.Vector3();
   const _vLerp = new THREE.Vector3();
   const _vInHand = new THREE.Vector3();
+  const _vLaserStart = new THREE.Vector3();
+  const _vLaserEnd = new THREE.Vector3();
 
   const itemName = key => (key && SUBSTANCES[key] ? SUBSTANCES[key].name : key);
   const hottest = () => Math.round(Math.max(...tubes.map(t => t.userData.temp), distTemp));
@@ -1548,11 +2039,25 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     return say('Musluk açıldı. Elinizde tüp varken tıklarsanız tüpü yıkayıp soğutabilirsiniz.', 'info');
   };
 
+  const swirlTube = () => {
+    const t = carried || stirrerTube || tubes.find(x => x.userData.contents.length > 0);
+    if (!t) return say('Çalkalamak için bir tüpü alın veya önce içine malzeme koyun.', 'info');
+    triggerHandAnim('swirl', 0.65);
+    const d = t.userData;
+    if (d.contents.length > 0) {
+      d.content.material.color.lerp(d.reactionColor ?? averageColor(d), 0.72);
+      checkReactions(t);
+      return say('Tüp çalkalandı ve çözelti homojenleştirildi.', 'ok');
+    }
+    return say('Boş tüp çalkalandı.', 'info');
+  };
+
   // ---------- Girdi ----------
   const onKeyDown = e => {
     if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
     if (e.key.toLowerCase() === 'q' && !e.repeat) { dropAll(); return; }
+    if (e.key.toLowerCase() === 'r' && !e.repeat) { swirlTube(); return; }
     if (e.key === 'Enter' && !e.repeat && !e.target?.closest?.('button, a, [role=tab]')) { interact(); return; }
     keys.add(e.key.toLowerCase());
   };
@@ -1886,7 +2391,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     time += dt;
     movePlayer(dt);
     if (camTween) {
-      camTween.t = Math.min(1, camTween.t + dt * 2.4);
+      camTween.t = Math.min(1, camTween.t + dt * 3.6);
       const k = 1 - (1 - camTween.t) ** 3;
       player.x = THREE.MathUtils.lerp(camTween.sx, camTween.gx, k);
       player.z = THREE.MathUtils.lerp(camTween.sz, camTween.gz, k);
@@ -1951,6 +2456,13 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       rRotX = -arc * 0.42;
       rRotZ = arc * 0.92;
       rCurl = 0.82;
+    } else if (handAnim.phase === 'swirl') {
+      const ang = p * Math.PI * 6;
+      rX = 0.28 + Math.cos(ang) * 0.032 * arc;
+      rY = -0.30 + bob + Math.sin(ang) * 0.022 * arc;
+      rRotZ = Math.sin(ang) * 0.26 * arc;
+      rRotX = Math.cos(ang) * 0.14 * arc;
+      rCurl = 0.84;
     } else if (handAnim.phase === 'place') {
       rZ = -0.46 - arc * 0.22;
       rY = -0.32 + bob + arc * 0.06;
@@ -1984,7 +2496,8 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
 
     if (heldObj && heldEquipProgress < 1) {
       heldEquipProgress = Math.min(1, heldEquipProgress + dt * 3.5);
-      const s = 0.45 + 0.31 * (1 - (1 - heldEquipProgress) ** 2);
+      const targetScale = (heldKey === 'termometre' || heldKey === 'radyasyon') ? 0.83 : 0.76;
+      const s = 0.45 + (targetScale - 0.45) * (1 - (1 - heldEquipProgress) ** 2);
       heldObj.scale.setScalar(s);
     }
 
@@ -2150,24 +2663,86 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     pGeo.attributes.position.needsUpdate = true;
     pGeo.attributes.color.needsUpdate = true;
 
-    // Elde tutulan alet & cihaz ekranı
+    // Elde tutulan alet & cihaz ekranı + lazer ışını + saat güncellemesi
+    updateWallClock();
     syncHeld();
+    if (heldTongsSampleMesh) heldTongsSampleMesh.visible = Boolean(tongsSample);
+    if (heldDispenseFill) {
+      heldDispenseFill.visible = Boolean(loadedKey);
+      if (loadedKey && SUBSTANCES[loadedKey]) heldDispenseFill.material.color.set(SUBSTANCES[loadedKey].color);
+    }
     const hit = hitCenter();
     const root = hit ? rootOf(hit.object) : null;
     const rKind = root?.userData.kind;
+
+    // Lazerli termometre: gerçek kırmızı lazer ışını + hedef nokta + canlı el içi OLED
+    if (heldKey === 'termometre' && heldThermoMuzzle) {
+      camera.updateMatrixWorld?.(true);
+      heldThermoMuzzle.getWorldPosition(_vLaserStart);
+      if (hit?.point) {
+        _vLaserEnd.copy(hit.point);
+      } else {
+        camera.getWorldPosition(_vEye);
+        _vFwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+        _vLaserEnd.copy(_vEye).add(_vFwd.multiplyScalar(3.6));
+      }
+      const dx = _vLaserEnd.x - _vLaserStart.x;
+      const dy = _vLaserEnd.y - _vLaserStart.y;
+      const dz = _vLaserEnd.z - _vLaserStart.z;
+      const dist = Math.max(0.05, Math.hypot(dx, dy, dz));
+      laserBeamGroup.position.set((_vLaserStart.x + _vLaserEnd.x) * 0.5, (_vLaserStart.y + _vLaserEnd.y) * 0.5, (_vLaserStart.z + _vLaserEnd.z) * 0.5);
+      laserBeamGroup.scale.set(1, 1, dist);
+      laserBeamGroup.lookAt(_vLaserEnd);
+      laserBeamGroup.visible = true;
+      laserDot.position.copy(_vLaserEnd);
+      laserDot.visible = Boolean(hit?.point);
+    } else {
+      laserBeamGroup.visible = false;
+      laserDot.visible = false;
+    }
+
     const measuring = heldKey === 'termometre' || heldKey === 'radyasyon' || rKind === 'balance' || rKind === 'phmeter' || rKind === 'spectro' || rKind === 'centrifuge' || rKind === 'distiller';
     lcd.hidden = !measuring;
     if (measuring) {
       if (heldKey === 'termometre') {
-        lcdTitle.textContent = 'Lazerli termometre';
+        lcdTitle.textContent = 'Kızılötesi Lazer Termometre';
         const t = rKind === 'tube' ? root : null;
-        lcdVal.textContent = t ? `${t.userData.temp.toFixed(1)} °C` : '— °C';
-        lcdInfo.textContent = t ? tubeInfo(t) : 'Ölçmek için bir tüpe bakın';
+        let surfaceTemp = null;
+        if (t) {
+          surfaceTemp = t.userData.temp;
+        } else if (rKind === 'burner') {
+          surfaceTemp = lit ? 420.0 : 22.4;
+        } else if (rKind === 'distiller') {
+          surfaceTemp = distTemp;
+        } else if (rKind === 'stirrer') {
+          surfaceTemp = stirrerMode === 2 ? 85.0 : stirrerMode === 1 ? 42.0 : 21.5;
+        } else if (hit?.point) {
+          const dBurner = Math.hypot(hit.point.x - BURNER_POS[0], hit.point.z - BURNER_POS[1]);
+          surfaceTemp = lit && dBurner < 0.7 ? 21.2 + Math.max(0, 0.7 - dBurner) * 48 : 21.2;
+        }
+        lcdVal.textContent = surfaceTemp !== null ? `${surfaceTemp.toFixed(1)} °C` : '— °C';
+        lcdInfo.textContent = t
+          ? tubeInfo(t)
+          : rKind === 'burner'
+            ? (lit ? 'Brülör alev konisi aktif (~420 °C)' : 'Brülör kapalı (22.4 °C)')
+            : rKind === 'distiller'
+              ? `Damıtma kolonu (${distRunning ? 'ısıtıyor' : 'beklemede'})`
+              : hit?.point
+                ? 'Yüzey IR okuması (tüp veya brülöre doğrultun)'
+                : 'Lazeri bir tüp veya cihaza doğrultun';
+        if (heldThermoScreen) {
+          const accent = surfaceTemp !== null && surfaceTemp >= 60 ? '#ff8a65' : '#86f5bf';
+          const tag = t ? 'Tüp okundu' : rKind === 'burner' ? 'Brülör' : hit?.point ? 'Yüzey IR' : 'Nişan al';
+          heldThermoScreen.draw('LAZER IR', surfaceTemp !== null ? `${surfaceTemp.toFixed(1)}°C` : 'ODAK', accent, tag);
+        }
       } else if (heldKey === 'radyasyon') {
-        lcdTitle.textContent = 'Radyasyon ölçer';
+        lcdTitle.textContent = 'Geiger Radyasyon Ölçer';
         const dose = doseRate(sourcesNear());
         lcdVal.textContent = `${dose} µSv/h`;
         lcdInfo.textContent = boxItems.length || tongsSample ? (dose > 5 ? 'Yüksek doz! Uzaklaşın.' : 'Doz izlenebilir düzeyde.') : 'Çevrede radyoaktif kaynak yok.';
+        if (heldGeigerScreen) {
+          heldGeigerScreen.draw('GEIGER', `${dose} µSv`, dose > 5 ? '#ff7043' : '#ffe066', dose > 5 ? 'Yüksek doz!' : 'İzleniyor');
+        }
       } else if (rKind === 'phmeter') {
         lcdTitle.textContent = 'Dijital pH & İletkenlik';
         lcdVal.textContent = phReading ? `pH ${phReading.pH.toFixed(2)}` : 'pH —';
@@ -2207,16 +2782,16 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       else if (rKind === 'spectro') hint = 'Çözeltiyi UV-Vis spektrofotometrede tara';
       else if (rKind === 'distiller') hint = 'Karışımı damıtma ünitesine aktar';
       else if (rKind === 'sink') hint = 'Tüpü muslukta yıka ve soğut';
-      else hint = 'Tüp elinizde: masaya/makineye tıklayın veya Q ile bırakın';
+      else hint = 'Tüp elinizde: masaya/makineye tıklayın, R çalkalar, Q bırakır';
     }
     else if (heldKey === 'cimbiz') hint = tongsSample ? `Cımbızda ${tongsSample}: kutuya tıklayarak geri koyun` : 'Cımbız: kutuya bakıp tıklayın';
-    else if (heldKey === 'termometre') hint = 'Termometre elinizde: tüpe bakıp tıklayın (ekranda okunur)';
+    else if (heldKey === 'termometre') hint = 'Lazer termometre aktif: ışını tüp veya cihaza tutun';
     else if (heldKey === 'radyasyon') hint = 'Radyasyon ölçer elinizde: kutuya ya da örneğe yaklaşın';
     else if (heldKey === 'tup' || heldKey === 'balon') hint = 'Kap elinizde: masanın boş bir yerine tıklayın';
     else if (heldKey === 'pipet' || heldKey === 'buret') hint = loadedKey ? `${itemName(heldKey)} (${itemName(loadedKey)}): tüpe tıklayarak dökün` : 'Pipet/büret: önce bir sıvı şişesine tıklayın';
     else if (heldKey) hint = `Elinizde ${itemName(heldKey)}: tüpe/ocağa tıklayın, boşluğa tıklayın ya da Q`;
     else if (rKind === 'bottle') hint = `Al: ${itemName(root.userData.key)}`;
-    else if (rKind === 'tube') { hint = 'Tüp: elinizde malzeme varsa dökün, yoksa alın'; info = tubeInfo(root); }
+    else if (rKind === 'tube') { hint = 'Tüp: elinizde malzeme varsa dökün, yoksa alın (R: çalkala)'; info = tubeInfo(root); }
     else if (rKind === 'stirrer') hint = `Manyetik Karıştırıcı (${stirrerMode === 0 ? 'Kapalı' : stirrerMode === 1 ? '600 RPM' : '900 RPM + Isıtma'})`;
     else if (rKind === 'phmeter') hint = 'Dijital pH & İletkenlik Ölçer: ölçüm için tıklayın';
     else if (rKind === 'centrifuge') hint = centState === 'spinning' ? 'Santrifüj dönüyor…' : 'Santrifüj: kapak / başlat / tüp al';
@@ -2239,7 +2814,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   };
   let onStatusInfo = '';
 
-  // ---------- Boyut ----------
+  // ---------- Boyut & WebGL Bağlam Koruması ----------
   const onResize = () => {
     camera.aspect = width() / height();
     camera.updateProjectionMatrix();
@@ -2247,6 +2822,10 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   };
   const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
   resizeObserver?.observe(container);
+  const onContextLost = e => { e.preventDefault?.(); say('WebGL bağlamı geçici olarak duraklatıldı, yeniden bağlanıyor…', 'warn'); };
+  const onContextRestored = () => { say('3D grafik bağlamı yenilendi.', 'ok'); };
+  renderer.domElement.addEventListener?.('webglcontextlost', onContextLost);
+  renderer.domElement.addEventListener?.('webglcontextrestored', onContextRestored);
 
   // ---------- Temizlik ----------
   let frameId = 0;
@@ -2262,6 +2841,8 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     renderer.domElement.removeEventListener('pointerup', onPointerUp);
     renderer.domElement.removeEventListener('pointercancel', onPointerUp);
     renderer.domElement.removeEventListener('contextmenu', onContextMenu);
+    renderer.domElement.removeEventListener?.('webglcontextlost', onContextLost);
+    renderer.domElement.removeEventListener?.('webglcontextrestored', onContextRestored);
     window.removeEventListener('blur', clearKeys);
     document.removeEventListener('visibilitychange', onVisibility);
     scene.traverse(obj => {
@@ -2314,6 +2895,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       say(lit ? 'Ocak yandı.' : 'Ocak söndü.', 'info');
       return lit;
     },
+    swirl: swirlTube,
     focusView(presetKey) {
       const p = CAM_PRESETS[presetKey];
       if (!p) return false;
