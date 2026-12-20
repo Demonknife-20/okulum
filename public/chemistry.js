@@ -27,6 +27,8 @@ export const SUBSTANCES = {
   kabartma_tozu: { name: 'Sodyum bikarbonat', formula: 'NaHCO₃', density: 2.2, cp: 0.87, kind: 'solid', g: 6, color: 0xffffff, fill: 0.16 },
   sirke: { name: 'Asetik asit (sirke)', formula: 'CH₃COOH', density: 1.01, cp: 3.8, kind: 'liquid', ml: 20, color: 0xfcf9e8, fill: 0.35 },
   amonyak: { name: 'Amonyak çözeltisi', formula: 'NH₃ (1 M)', density: 0.96, cp: 4.1, kind: 'liquid', ml: 20, color: 0xeef5ff, fill: 0.35 },
+  lityum_klorur: { name: 'Lityum klorür', formula: 'LiCl (1 M)', density: 1.04, cp: 3.8, kind: 'liquid', ml: 15, color: 0xf4f9ff, fill: 0.25 },
+  evrensel_indikator: { name: 'Evrensel indikatör', formula: 'pH Ind.', density: 0.95, cp: 3.2, kind: 'liquid', ml: 2, color: 0x2e7d32, fill: 0.08 },
   kibrit: { name: 'Kibrit', formula: '—', tool: true, color: 0xd32f2f },
   tripod: { name: 'Üç ayaklı + amyant teli', formula: '—', tool: true, color: 0x7a7a7a },
   termometre: { name: 'Lazerli termometre', formula: '—', tool: true, color: 0xe53935 },
@@ -175,33 +177,40 @@ export function stepTemperature(temp, contents, dt, heating) {
 // Tepkimeler. "needs": tüpte olmalı; "minTemp": en düşük sıcaklık; "after": önce başka tepkime;
 // "requiresLast": son eklenen madde; "heat": ısı (°C); "fx": görsel etki; "explosion": patlama/sıçrama.
 export const REACTIONS = [
-  { id: 'cozunme', needs: ['toz', 'su'], name: 'Çözünme', tone: 'ok', desc: 'Beyaz toz suda çözündü; şeffaf bir çözelti oluştu.', color: 0x7fb6e6 },
-  { id: 'tuzlu', needs: ['tuz', 'su'], name: 'Tuzlu su', tone: 'ok', desc: 'Tuz suda eridi; tuzlu su hazır.', color: 0xc4e2f0 },
-  { id: 'kopuk', needs: ['efervesan', 'su'], name: 'Köpürme', tone: 'ok', desc: 'Efervesan tablet karbondioksit çıkararak çözündü.', color: 0xd6f1ff, fx: { type: 'bubbles', minTemp: 0 } },
-  { id: 'seyreltme_guvenli', needs: ['asit', 'su'], requiresLast: 'asit', name: 'Güvenli seyreltme', tone: 'ok', desc: 'Suyun içine asit eklediniz; ısı az çıktı. Doğru yöntem bu.', color: 0xe3f5ec, heat: 12 },
-  { id: 'seyreltme_tehlikeli', needs: ['asit', 'su'], requiresLast: 'su', name: 'TEHLİKE: sıçrama!', tone: 'warn', desc: 'Asidin üstüne su döktünüz! Şiddetli ısınma ve sıçrama oldu. Asit her zaman suya eklenir.', color: 0xffe0c2, heat: 70, fx: { type: 'bubbles', minTemp: 0 }, explosion: true },
-  { id: 'sodyum_su', needs: ['sodyum', 'su'], name: 'TEHLİKE: patlama!', tone: 'warn', desc: 'Sodyum suyla şiddetle tepkimeye girdi; hidrojen gazı çıktı ve patladı.', color: 0xfff0c0, heat: 90, fx: { type: 'bubbles', minTemp: 0 }, explosion: true },
-  { id: 'mg_asit', needs: ['magnezyum', 'asit'], name: 'Hidrojen çıkışı', tone: 'ok', desc: 'Magnezyum asitte köpürerek hidrojen gazı çıkardı; ortam ısındı.', color: 0xdbeeea, heat: 15, fx: { type: 'bubbles', minTemp: 0 } },
-  { id: 'notr', needs: ['asit', 'baz'], name: 'Nötrleşme', tone: 'ok', desc: 'Asit ve baz birbirini nötrleştirdi; ortam ısındı.', color: 0xdff3ff, heat: 40 },
-  { id: 'pembe', needs: ['baz', 'fenolftalein'], name: 'Pembe renk', tone: 'ok', desc: 'Baz ortamında fenolftalein pembeleşti.', color: 0xff4fa3 },
-  { id: 'renk_kaybi', needs: ['asit', 'baz', 'fenolftalein'], after: 'notr', name: 'Renk kayboldu', tone: 'ok', desc: 'Ortam nötrleşince pembe renk kayboldu.', color: 0xf3f6ff },
-  { id: 'karismaz', needs: ['yag', 'su'], name: 'Karışmadılar', tone: 'info', desc: 'Yağ suyun üstünde ayrı bir tabaka oluşturdu; yağ ve su karışmaz (yağ daha az yoğun).', color: 0xf0e0a0 },
-  { id: 'mor', needs: ['permanganat', 'su'], name: 'Mor çözelti', tone: 'info', desc: 'Potasyum permanganat suda mor bir çözelti verdi.', color: 0x9c27b0 },
-  { id: 'kireç_asit', needs: ['kalsiyum_karbonat', 'asit'], name: 'Kireç köpürmesi', tone: 'ok', desc: 'Kalsiyum karbonat asitte köpürdü: karbondioksit gazı çıktı.', color: 0xe9efe9, heat: 8, fx: { type: 'bubbles', minTemp: 0 } },
-  { id: 'bakir_cokme', needs: ['cinko_toz', 'bakir_sulfat'], name: 'Bakır çöktü', tone: 'ok', desc: 'Çinko, bakır iyonlarının yerini aldı; metalik bakır çöktü ve çözelti renksizleşti.', color: 0xb87333, heat: 5 },
-  { id: 'etanol_yanma', needs: ['etanol'], minTemp: 78, name: 'TEHLİKE: etanol tutuştu!', tone: 'warn', desc: 'Etanol buharı kaynama noktasında alev aldı. Alkolü açık alevden uzak tutun.', color: 0x6b5a45, heat: 25, fx: { type: 'smoke', minTemp: 60 } },
-  { id: 'kaynama', needs: ['su'], minTemp: 100, name: 'Kaynama', tone: 'ok', desc: 'Su 100 °C\'de kaynayıp buhara dönüştü.', color: 0xbfe3ff, fx: { type: 'steam', minTemp: 95 } },
-  { id: 'yanma', needs: ['kagit'], minTemp: 200, name: 'Yanma', tone: 'warn', desc: 'Kağıt yüksek sıcaklıkta yanıp kömürleşti.', color: 0x3e2a1e, fx: { type: 'smoke', minTemp: 150 } },
-  { id: 'gumus_klorur', needs: ['gumus_nitrat', 'tuz'], name: 'Beyaz AgCl çökeltisi', tone: 'ok', desc: 'Gümüş nitrat ile klorür iyonları birleşip beyaz gümüş klorür (AgCl) çökeltisi oluşturdu.', color: 0xf5f7fa },
-  { id: 'gumus_asit_cl', needs: ['gumus_nitrat', 'asit'], name: 'Beyaz AgCl çökeltisi', tone: 'ok', desc: 'Gümüş iyonları HCl içindeki klorürle beyaz gümüş klorür (AgCl) çökeltisi verdi.', color: 0xf5f7fa },
-  { id: 'gumus_iyodur', needs: ['gumus_nitrat', 'potasyum_iyodur'], name: 'Sarı AgI çökeltisi', tone: 'ok', desc: 'Gümüş nitrat ile potasyum iyodür tepkimeye girip parlak sarı gümüş iyodür (AgI) çökeltisi oluşturdu.', color: 0xf6c927 },
-  { id: 'kan_kompleks', needs: ['demir3_klorur', 'tiyosiyanat'], name: 'Demir-Tiyosiyanat kompleksi', tone: 'ok', desc: 'Fe³⁺ ile SCN⁻ iyonları koyu kan kırmızısı [Fe(SCN)]²⁺ kompleksi oluşturdu.', color: 0x8e001a },
-  { id: 'demir_baz_cokme', needs: ['demir3_klorur', 'baz'], name: 'Fe(OH)₃ çökeltisi', tone: 'ok', desc: 'Demir(III) iyonları bazik ortamda pas rengi demir(III) hidroksit çökeltisi verdi.', color: 0xb5531b },
-  { id: 'bakir_amonyak', needs: ['bakir_sulfat', 'amonyak'], name: 'Derin lacivert Bakır-Amonyak kompleksi', tone: 'ok', desc: 'Bakır(II) çözeltisi amonyakla birleşerek koyu lacivert [Cu(NH₃)₄]²⁺ kompleksi oluşturdu.', color: 0x1b3bbf },
-  { id: 'peroksit_kmno4', needs: ['hidrojen_peroksit', 'permanganat'], name: 'Hızlı O₂ çıkışı!', tone: 'ok', desc: 'Potasyum permanganat H₂O₂ ayrışmasını hızlandırdı; bol oksijen gazı ve su buharı çıktı.', color: 0x6d523b, heat: 32, fx: { type: 'bubbles', minTemp: 0 } },
-  { id: 'sirke_bikarbonat', needs: ['sirke', 'kabartma_tozu'], name: 'Sirke–Karbonat köpürmesi', tone: 'ok', desc: 'Asetik asit ile sodyum bikarbonat tepkimesinden yoğun karbondioksit (CO₂) köpürmesi oluştu.', color: 0xecf7ff, heat: -3, fx: { type: 'bubbles', minTemp: 0 } },
-  { id: 'amonyak_pembe', needs: ['amonyak', 'fenolftalein'], name: 'Zayıf baz göstergesi', tone: 'ok', desc: 'Amonyak çözeltisi fenolftaleini pembeye boyadı (pH ≈ 11.1).', color: 0xff6bb5 },
-  { id: 'sirke_notr', needs: ['sirke', 'baz'], name: 'Zayıf asit–kuvvetli baz nötrleşmesi', tone: 'ok', desc: 'Asetik asit NaOH ile nötrleşerek sodyum asetat tamponu oluşturdu.', color: 0xe6f6ff, heat: 24 },
+  { id: 'cozunme', needs: ['toz', 'su'], name: 'Çözünme', tone: 'ok', desc: 'Beyaz toz suda çözündü; şeffaf bir çözelti oluştu.', color: 0x7fb6e6, eq: 'C₁₂H₂₂O₁₁(k) → C₁₂H₂₂O₁₁(aq)', enthalpy: 'Fiziksel' },
+  { id: 'tuzlu', needs: ['tuz', 'su'], name: 'Tuzlu su', tone: 'ok', desc: 'Tuz suda eridi; tuzlu su hazır.', color: 0xc4e2f0, eq: 'NaCl(k) → Na⁺(aq) + Cl⁻(aq)', enthalpy: 'Fiziksel' },
+  { id: 'kopuk', needs: ['efervesan', 'su'], name: 'Köpürme', tone: 'ok', desc: 'Efervesan tablet karbondioksit çıkararak çözündü.', color: 0xd6f1ff, eq: '3 NaHCO₃ + H₃C₆H₅O₇ → Na₃C₆H₅O₇ + 3 CO₂↑ + 3 H₂O', enthalpy: 'Endotermik', fx: { type: 'bubbles', minTemp: 0 } },
+  { id: 'seyreltme_guvenli', needs: ['asit', 'su'], requiresLast: 'asit', name: 'Güvenli seyreltme', tone: 'ok', desc: 'Suyun içine asit eklediniz; ısı az çıktı. Doğru yöntem bu.', color: 0xe3f5ec, heat: 12, eq: 'HCl(aq) + H₂O(s) → H₃O⁺(aq) + Cl⁻(aq)', enthalpy: 'Ekzotermik' },
+  { id: 'seyreltme_tehlikeli', needs: ['asit', 'su'], requiresLast: 'su', name: 'TEHLİKE: sıçrama!', tone: 'warn', desc: 'Asidin üstüne su döktünüz! Şiddetli ısınma ve sıçrama oldu. Asit her zaman suya eklenir.', color: 0xffe0c2, heat: 70, eq: 'HCl + H₂O (ani) → Yoğun ısı + sıçrama', enthalpy: 'Ekzotermik', fx: { type: 'bubbles', minTemp: 0 }, explosion: true },
+  { id: 'sodyum_su', needs: ['sodyum', 'su'], name: 'TEHLİKE: patlama!', tone: 'warn', desc: 'Sodyum suyla şiddetle tepkimeye girdi; hidrojen gazı çıktı ve patladı.', color: 0xfff0c0, heat: 90, eq: '2 Na(k) + 2 H₂O(s) → 2 NaOH(aq) + H₂(g)↑', enthalpy: 'Ekzotermik', fx: { type: 'bubbles', minTemp: 0 }, explosion: true },
+  { id: 'mg_asit', needs: ['magnezyum', 'asit'], name: 'Hidrojen çıkışı', tone: 'ok', desc: 'Magnezyum asitte köpürerek hidrojen gazı çıkardı; ortam ısındı.', color: 0xdbeeea, heat: 15, eq: 'Mg(k) + 2 HCl(aq) → MgCl₂(aq) + H₂(g)↑', enthalpy: 'Ekzotermik', fx: { type: 'bubbles', minTemp: 0 } },
+  { id: 'notr', needs: ['asit', 'baz'], name: 'Nötrleşme', tone: 'ok', desc: 'Asit ve baz birbirini nötrleştirdi; ortam ısındı.', color: 0xdff3ff, heat: 40, eq: 'HCl(aq) + NaOH(aq) → NaCl(aq) + H₂O(s)', enthalpy: 'Nötrleşme' },
+  { id: 'pembe', needs: ['baz', 'fenolftalein'], name: 'Pembe renk', tone: 'ok', desc: 'Baz ortamında fenolftalein pembeleşti.', color: 0xff4fa3, eq: 'H₂In(renksiz) + 2 OH⁻ → In²⁻(pembe) + 2 H₂O', enthalpy: 'Gösterge' },
+  { id: 'renk_kaybi', needs: ['asit', 'baz', 'fenolftalein'], after: 'notr', name: 'Renk kayboldu', tone: 'ok', desc: 'Ortam nötrleşince pembe renk kayboldu.', color: 0xf3f6ff, eq: 'In²⁻(pembe) + 2 H⁺ → H₂In(renksiz)', enthalpy: 'Gösterge' },
+  { id: 'karismaz', needs: ['yag', 'su'], name: 'Karışmadılar', tone: 'info', desc: 'Yağ suyun üstünde ayrı bir tabaka oluşturdu; yağ ve su karışmaz (yağ daha az yoğun).', color: 0x9ec9ed, eq: 'Apolar yağ / Polar H₂O → İki ayrı faz', enthalpy: 'Fiziksel' },
+  { id: 'mor', needs: ['permanganat', 'su'], name: 'Mor çözelti', tone: 'info', desc: 'Potasyum permanganat suda mor bir çözelti verdi.', color: 0x9c27b0, eq: 'KMnO₄(s) → K⁺(aq) + MnO₄⁻(aq)', enthalpy: 'Fiziksel' },
+  { id: 'kireç_asit', needs: ['kalsiyum_karbonat', 'asit'], name: 'Kireç köpürmesi', tone: 'ok', desc: 'Kalsiyum karbonat asitte köpürdü: karbondioksit gazı çıktı.', color: 0xe9efe9, heat: 8, eq: 'CaCO₃(k) + 2 HCl(aq) → CaCl₂(aq) + H₂O + CO₂(g)↑', enthalpy: 'Ekzotermik', fx: { type: 'bubbles', minTemp: 0 } },
+  { id: 'bakir_cokme', needs: ['cinko_toz', 'bakir_sulfat'], name: 'Bakır çöktü', tone: 'ok', desc: 'Çinko, bakır iyonlarının yerini aldı; metalik bakır çöktü ve çözelti renksizleşti.', color: 0xcbe5ec, heat: 5, eq: 'Zn(k) + CuSO₄(aq) → ZnSO₄(aq) + Cu(k)↓', enthalpy: 'Redoks' },
+  { id: 'etanol_yanma', needs: ['etanol'], minTemp: 78, name: 'TEHLİKE: etanol tutuştu!', tone: 'warn', desc: 'Etanol buharı kaynama noktasında alev aldı. Alkolü açık alevden uzak tutun.', color: 0x6b5a45, heat: 25, eq: 'C₂H₅OH(s) + 3 O₂(g) → 2 CO₂(g) + 3 H₂O(g)', enthalpy: 'Ekzotermik', fx: { type: 'smoke', minTemp: 60 } },
+  { id: 'kaynama', needs: ['su'], minTemp: 100, name: 'Kaynama', tone: 'ok', desc: 'Su 100 °C\'de kaynayıp buhara dönüştü.', color: 0xbfe3ff, eq: 'H₂O(s) → H₂O(g)', enthalpy: 'Endotermik', fx: { type: 'steam', minTemp: 95 } },
+  { id: 'yanma', needs: ['kagit'], minTemp: 200, name: 'Yanma', tone: 'warn', desc: 'Kağıt yüksek sıcaklıkta yanıp kömürleşti.', color: 0x3e2a1e, eq: 'Selüloz + O₂ → CO₂(g) + H₂O(g) + C(k)', enthalpy: 'Ekzotermik', fx: { type: 'smoke', minTemp: 150 } },
+  { id: 'gumus_klorur', needs: ['gumus_nitrat', 'tuz'], name: 'Beyaz AgCl çökeltisi', tone: 'ok', desc: 'Gümüş nitrat ile klorür iyonları birleşip beyaz gümüş klorür (AgCl) çökeltisi oluşturdu.', color: 0xeaf1f7, eq: 'AgNO₃(aq) + NaCl(aq) → AgCl(k)↓ + NaNO₃(aq)', enthalpy: 'Çökelme' },
+  { id: 'gumus_asit_cl', needs: ['gumus_nitrat', 'asit'], name: 'Beyaz AgCl çökeltisi', tone: 'ok', desc: 'Gümüş iyonları HCl içindeki klorürle beyaz gümüş klorür (AgCl) çökeltisi verdi.', color: 0xeaf1f7, eq: 'AgNO₃(aq) + HCl(aq) → AgCl(k)↓ + HNO₃(aq)', enthalpy: 'Çökelme' },
+  { id: 'lityum_gumus', needs: ['lityum_klorur', 'gumus_nitrat'], name: 'Beyaz AgCl çökeltisi', tone: 'ok', desc: 'Lityum klorür ve gümüş nitrat beyaz gümüş klorür (AgCl) çökeltisi oluşturdu.', color: 0xeaf1f7, eq: 'LiCl(aq) + AgNO₃(aq) → AgCl(k)↓ + LiNO₃(aq)', enthalpy: 'Çökelme' },
+  { id: 'gumus_iyodur', needs: ['gumus_nitrat', 'potasyum_iyodur'], name: 'Sarı AgI çökeltisi', tone: 'ok', desc: 'Gümüş nitrat ile potasyum iyodür tepkimeye girip parlak sarı gümüş iyodür (AgI) çökeltisi oluşturdu.', color: 0xf9e58b, eq: 'AgNO₃(aq) + KI(aq) → AgI(k)↓ + KNO₃(aq)', enthalpy: 'Çökelme' },
+  { id: 'kan_kompleks', needs: ['demir3_klorur', 'tiyosiyanat'], name: 'Demir-Tiyosiyanat kompleksi', tone: 'ok', desc: 'Fe³⁺ ile SCN⁻ iyonları koyu kan kırmızısı [Fe(SCN)]²⁺ kompleksi oluşturdu.', color: 0x8e001a, eq: 'Fe³⁺(aq) + SCN⁻(aq) ⇌ [Fe(SCN)]²⁺(aq)', enthalpy: 'Kompleks' },
+  { id: 'demir_baz_cokme', needs: ['demir3_klorur', 'baz'], name: 'Fe(OH)₃ çökeltisi', tone: 'ok', desc: 'Demir(III) iyonları bazik ortamda pas rengi demir(III) hidroksit çökeltisi verdi.', color: 0xc97b42, eq: 'FeCl₃(aq) + 3 NaOH(aq) → Fe(OH)₃(k)↓ + 3 NaCl(aq)', enthalpy: 'Çökelme' },
+  { id: 'bakir_amonyak', needs: ['bakir_sulfat', 'amonyak'], name: 'Derin lacivert Bakır-Amonyak kompleksi', tone: 'ok', desc: 'Bakır(II) çözeltisi amonyakla birleşerek koyu lacivert [Cu(NH₃)₄]²⁺ kompleksi oluşturdu.', color: 0x1b3bbf, eq: '[Cu(H₂O)₆]²⁺ + 4 NH₃ → [Cu(NH₃)₄(H₂O)₂]²⁺ + 4 H₂O', enthalpy: 'Kompleks' },
+  { id: 'peroksit_kmno4', needs: ['hidrojen_peroksit', 'permanganat'], name: 'Hızlı O₂ çıkışı!', tone: 'ok', desc: 'Potasyum permanganat H₂O₂ ayrışmasını hızlandırdı; bol oksijen gazı ve su buharı çıktı.', color: 0x6d523b, heat: 32, eq: '2 MnO₄⁻ + 3 H₂O₂ → 2 MnO₂↓ + 3 O₂↑ + 2 OH⁻ + 2 H₂O', enthalpy: 'Ekzotermik', fx: { type: 'bubbles', minTemp: 0 } },
+  { id: 'fil_disi', needs: ['hidrojen_peroksit', 'potasyum_iyodur'], name: 'Fil Dişi Macunu (Katalitik O₂)', tone: 'ok', desc: 'İyodür iyonu katalizörlüğünde hidrojen peroksit hızla ayrışıp sıcak oksijen köpüğü çıkardı.', color: 0xf6e6c2, heat: 38, eq: '2 H₂O₂(aq) —(I⁻)→ 2 H₂O(s) + O₂(g)↑', enthalpy: 'Ekzotermik', fx: { type: 'bubbles', minTemp: 0 } },
+  { id: 'sirke_bikarbonat', needs: ['sirke', 'kabartma_tozu'], name: 'Sirke–Karbonat köpürmesi', tone: 'ok', desc: 'Asetik asit ile sodyum bikarbonat tepkimesinden yoğun karbondioksit (CO₂) köpürmesi oluştu.', color: 0xecf7ff, heat: -3, eq: 'CH₃COOH + NaHCO₃ → CH₃COONa + H₂O + CO₂(g)↑', enthalpy: 'Endotermik', fx: { type: 'bubbles', minTemp: 0 } },
+  { id: 'amonyak_pembe', needs: ['amonyak', 'fenolftalein'], name: 'Zayıf baz göstergesi', tone: 'ok', desc: 'Amonyak çözeltisi fenolftaleini pembeye boyadı (pH ≈ 11.1).', color: 0xff6bb5, eq: 'NH₃ + H₂O ⇌ NH₄⁺ + OH⁻ (Fenolftalein: pembe)', enthalpy: 'Gösterge' },
+  { id: 'sirke_notr', needs: ['sirke', 'baz'], name: 'Zayıf asit–kuvvetli baz nötrleşmesi', tone: 'ok', desc: 'Asetik asit NaOH ile nötrleşerek sodyum asetat tamponu oluşturdu.', color: 0xe6f6ff, heat: 24, eq: 'CH₃COOH(aq) + NaOH(aq) → CH₃COONa(aq) + H₂O(s)', enthalpy: 'Nötrleşme' },
+  { id: 'evrensel_asit', needs: ['evrensel_indikator', 'asit'], name: 'Evrensel indikatör: Kırmızı (pH ≈ 1)', tone: 'ok', desc: 'Evrensel indikatör kuvvetli asit ortamında parlak kırmızıya döndü.', color: 0xe53935, eq: 'Evrensel İndikatör (pH ≈ 1,1) → Kırmızı', enthalpy: 'Gösterge' },
+  { id: 'evrensel_sirke', needs: ['evrensel_indikator', 'sirke'], name: 'Evrensel indikatör: Turuncu (pH ≈ 2.7)', tone: 'ok', desc: 'Evrensel indikatör zayıf asit ortamında turuncu renk verdi.', color: 0xfb8c00, eq: 'Evrensel İndikatör (pH ≈ 2,7) → Turuncu', enthalpy: 'Gösterge' },
+  { id: 'evrensel_su', needs: ['evrensel_indikator', 'su'], name: 'Evrensel indikatör: Yeşil (pH 7.0)', tone: 'ok', desc: 'Evrensel indikatör nötr suda saf yeşil rengini korudu.', color: 0x43a047, eq: 'Evrensel İndikatör (pH 7,0) → Yeşil', enthalpy: 'Gösterge' },
+  { id: 'evrensel_amonyak', needs: ['evrensel_indikator', 'amonyak'], name: 'Evrensel indikatör: Mavi (pH ≈ 11)', tone: 'ok', desc: 'Evrensel indikatör amonyak ortamında maviye döndü.', color: 0x1e88e5, eq: 'Evrensel İndikatör (pH ≈ 11,2) → Mavi', enthalpy: 'Gösterge' },
+  { id: 'evrensel_baz', needs: ['evrensel_indikator', 'baz'], name: 'Evrensel indikatör: Mor (pH ≈ 13)', tone: 'ok', desc: 'Evrensel indikatör kuvvetli baz ortamında koyu mor renk aldı.', color: 0x7b1fa2, eq: 'Evrensel İndikatör (pH ≈ 13,0) → Mor', enthalpy: 'Gösterge' },
 ];
 
 // ---- Genel element kuralları: veri tablosundan üretilir (kolay genişletme) ----
@@ -381,12 +390,13 @@ export function productsFor(contents) {
   }
   if (has('etanol') && has('su') === false && has('kagit') === false) out.push('karbondioksit (CO₂) ve su (H₂O) (yanma)');
   if (has('kagit')) out.push('karbondioksit ve su buharı', 'kül');
-  if (has('gumus_nitrat') && (has('tuz') || has('asit'))) out.push('gümüş klorür çökeltisi (AgCl)');
+  if (has('gumus_nitrat') && (has('tuz') || has('asit') || has('lityum_klorur'))) out.push('gümüş klorür çökeltisi (AgCl)');
   if (has('gumus_nitrat') && has('potasyum_iyodur')) out.push('gümüş iyodür çökeltisi (AgI)', 'potasyum nitrat (KNO₃)');
   if (has('demir3_klorur') && has('tiyosiyanat')) out.push('[Fe(SCN)]²⁺ kompleksi');
   if (has('demir3_klorur') && has('baz')) out.push('demir(III) hidroksit (Fe(OH)₃)', 'NaCl');
   if (has('bakir_sulfat') && has('amonyak')) out.push('tetraaminbakır(II) kompleksi [Cu(NH₃)₄]²⁺');
   if (has('hidrojen_peroksit') && has('permanganat')) out.push('oksijen gazı (O₂)', 'mangan(IV) oksit (MnO₂)', 'su (H₂O)');
+  if (has('hidrojen_peroksit') && has('potasyum_iyodur')) out.push('oksijen gazı (O₂)', 'su (H₂O)');
   if (has('sirke') && has('kabartma_tozu')) out.push('sodyum asetat (CH₃COONa)', 'karbondioksit (CO₂)', 'su (H₂O)');
   if (has('sirke') && has('baz')) out.push('sodyum asetat (CH₃COONa)', 'su (H₂O)');
   return [...new Set(out)];
@@ -444,3 +454,64 @@ export function amountsHeatCapacity(input) {
   }
   return c;
 }
+
+// Alev testi emisyon çizgileri (ısıtılan katı/tuz/element iyonlarının karakteristik alev rengi)
+export const FLAME_TESTS = [
+  { keys: ['lityum_klorur', 'el_Li'], element: 'Lityum (Li⁺)', color: 0xff1744, hex: '#ff1744', nm: 671, label: 'Karmin kırmızısı (671 nm)' },
+  { keys: ['sodyum', 'tuz', 'kabartma_tozu', 'efervesan', 'baz', 'el_Na'], element: 'Sodyum (Na⁺)', color: 0xffca28, hex: '#ffca28', nm: 589, label: 'Parlak altın sarısı (589 nm)' },
+  { keys: ['potasyum_iyodur', 'permanganat', 'tiyosiyanat', 'el_K'], element: 'Potasyum (K⁺)', color: 0xd580ff, hex: '#d580ff', nm: 766, label: 'Leylak moru (766 nm)' },
+  { keys: ['bakir_sulfat', 'el_Cu'], element: 'Bakır (Cu²⁺)', color: 0x00e676, hex: '#00e676', nm: 515, label: 'Zümrüt yeşili (515 nm)' },
+  { keys: ['kalsiyum_karbonat', 'el_Ca'], element: 'Kalsiyum (Ca²⁺)', color: 0xff6d00, hex: '#ff6d00', nm: 622, label: 'Tuğla turuncusu (622 nm)' },
+  { keys: ['el_Ba'], element: 'Baryum (Ba²⁺)', color: 0x76ff03, hex: '#76ff03', nm: 524, label: 'Elma yeşili (524 nm)' },
+  { keys: ['el_Sr'], element: 'Stronsiyum (Sr²⁺)', color: 0xff3d00, hex: '#ff3d00', nm: 606, label: 'Kızıl alev (606 nm)' },
+  { keys: ['el_B'], element: 'Bor (B)', color: 0x00e676, hex: '#00e676', nm: 548, label: 'Parlak yeşil (548 nm)' },
+];
+
+export function flameEmissionFor(contents = []) {
+  for (const spec of FLAME_TESTS) {
+    if (spec.keys.some(k => contents.includes(k))) return spec;
+  }
+  return null;
+}
+
+// Tüp içindeki çok fazlı / çökelti katmanlarının görsel durumu
+export function tubePhaseVisual(contents = [], reacted = new Set()) {
+  const has = k => contents.includes(k);
+  const done = id => (reacted instanceof Set ? reacted.has(id) : Boolean(reacted?.[id]));
+  const topLayerColor = has('yag') && has('su') ? 0xe6c35c : null;
+  let precipitateColor = null;
+  if (done('gumus_klorur') || done('gumus_asit_cl') || done('lityum_gumus')) precipitateColor = 0xf5f7fa;
+  else if (done('gumus_iyodur')) precipitateColor = 0xf6c927;
+  else if (done('demir_baz_cokme')) precipitateColor = 0xb5531b;
+  else if (done('bakir_cokme')) precipitateColor = 0xb87333;
+  else if (has('kalsiyum_karbonat') && !done('kireç_asit')) precipitateColor = 0xf5f1e6;
+  else if (has('cinko_toz') && !done('bakir_cokme')) precipitateColor = 0x8c96a1;
+  const foam = done('fil_disi') || done('peroksit_kmno4') || done('sirke_bikarbonat') || done('kopuk');
+  return { topLayerColor, precipitateColor, foam };
+}
+
+const REACTION_MAP = new Map(REACTIONS.map(r => [r.id, r]));
+
+export function reactionById(id) {
+  return REACTION_MAP.get(id) ?? null;
+}
+
+export function latestReactionSummary(reactedIds = [], contents = []) {
+  const arr = [...reactedIds];
+  let latest = null;
+  for (let i = arr.length - 1; i >= 0; i -= 1) {
+    const r = REACTION_MAP.get(arr[i]);
+    if (r) { latest = r; break; }
+  }
+  const products = productsFor(contents);
+  const flame = flameEmissionFor(contents);
+  return {
+    id: latest?.id ?? null,
+    name: latest?.name ?? (contents.length ? 'Karışım / Gözlem' : 'Henüz örnek yok'),
+    eq: latest?.eq ?? (contents.length ? contents.map(k => SUBSTANCES[k]?.formula || k).join(' + ') : '—'),
+    enthalpy: latest?.enthalpy ?? (contents.length ? 'İnceleniyor' : '—'),
+    products,
+    flame,
+  };
+}
+

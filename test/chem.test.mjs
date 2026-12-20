@@ -144,3 +144,37 @@ test('güçlü asit/baz pH: 0,01 M HCl → pH 2; 0,01 M NaOH → pH 12', () => {
   assert.equal(strongBasePH(0.01).pOH, 2);
   assert.ok(ATOMIC_MASS.C === 12.011);
 });
+
+import { elementCategory, electronShells, elementDetails, indicatorColor, idealGas, percentYield } from '../public/chem.js';
+
+test('element kategorisi, elektron dizilimi ve ayrıntıları doğru', () => {
+  assert.equal(elementCategory('Na'), 'a');
+  assert.equal(elementCategory('Ne'), 'g');
+  assert.deepEqual(electronShells(6), [2, 4]);
+  assert.deepEqual(electronShells(11), [2, 8, 1]);
+  assert.deepEqual(electronShells(26), [2, 8, 14, 2]);
+  const fe = elementDetails('Fe');
+  assert.equal(fe.categoryLabel, 'Geçiş metali');
+  assert.equal(fe.z, 26);
+  assert.ok(fe.mass > 55);
+  assert.throws(() => electronShells(120), /1 ile 118/);
+});
+
+test('çoklu pH indikatör renkleri ve geçiş aralıkları', () => {
+  assert.match(indicatorColor(2, 'metil_oranj').label, /Kırmızı/);
+  assert.match(indicatorColor(7, 'bromtimol').label, /Yeşil/);
+  assert.match(indicatorColor(12, 'evrensel').label, /Mor/);
+  assert.match(indicatorColor(9, 'fenolftalein').label, /pembe/i);
+});
+
+test('ideal gaz yasası (P·V = n·R·T) ve yüzde verim hesapları', () => {
+  const resP = idealGas({ V: 22.4, n: 1, T: 273.15 });
+  assert.equal(resP.target, 'P');
+  assert.ok(Math.abs(resP.value - 1.0006) < 0.01);
+  const resN = idealGas({ P: 2, V: 10, T: 300 });
+  assert.equal(resN.target, 'n');
+  assert.ok(Math.abs(resN.value - 0.8124) < 0.01);
+  assert.throws(() => idealGas({ P: 1, V: 1 }), /üçünü girin/);
+  assert.equal(percentYield(42.5, 50), 85);
+});
+

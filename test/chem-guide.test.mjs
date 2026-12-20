@@ -79,5 +79,6 @@ test('yeni rehberli deneyler: AgI çökelmesi, Fe-SCN, Cu-NH3 ve sirke-bikarbona
   assert.equal(guideProgress({ ...empty, worn: ['gozluk', 'eldiven'], tubes: [{ contents: ['demir3_klorur', 'tiyosiyanat'], temp: 20 }] }, 'kan_kirmizi').complete, true);
   assert.equal(guideProgress({ ...empty, worn: ['gozluk', 'eldiven', 'onluk'], tubes: [{ contents: ['bakir_sulfat', 'amonyak'], temp: 20 }] }, 'bakir_kompleks').complete, true);
   assert.equal(guideProgress({ ...empty, worn: ['gozluk', 'eldiven'], tubes: [{ contents: ['sirke', 'kabartma_tozu'], temp: 18 }] }, 'sirke_soda').complete, true);
+  assert.equal(guideProgress({ ...empty, worn: ['gozluk'], tripodOn: true, lit: true, tubes: [{ contents: ['lityum_klorur'], temp: 90 }] }, 'alev_deneyi').complete, true);
+  assert.equal(guideProgress({ ...empty, worn: ['gozluk', 'eldiven'], tubes: [{ contents: ['hidrojen_peroksit', 'potasyum_iyodur'], temp: 45 }] }, 'fil_disi').complete, true);
 });
-

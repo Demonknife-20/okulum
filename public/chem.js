@@ -526,3 +526,131 @@ export function strongBasePH(concentration) {
   const pOH = -Math.log10(concentration);
   return { pOH: Number(pOH.toFixed(4)), pH: Number((14 - pOH).toFixed(4)) };
 }
+
+// ---------- Periyodik tablo kategorileri, elektron dizilimi ve pH göstergeleri ----------
+
+export const ELEMENT_CATEGORIES = {
+  a: { label: 'Alkali metal', color: '#e07a3f' },
+  e: { label: 'Toprak alkali metal', color: '#d49a2a' },
+  t: { label: 'Geçiş metali', color: '#4d7ea8' },
+  p: { label: 'Diğer metal', color: '#5c8d89' },
+  m: { label: 'Yarı metal', color: '#3b8c6e' },
+  n: { label: 'Ametal', color: '#2b8a57' },
+  h: { label: 'Halojen', color: '#0d9488' },
+  g: { label: 'Soygaz', color: '#7c5cbf' },
+  l: { label: 'Lantanit', color: '#6b8e23' },
+  c: { label: 'Aktinit', color: '#c0566b' },
+};
+
+const _CHEM_CAT_STR = 'H n He g Li a Be e B m C n N n O n F h Ne g Na a Mg e Al p Si m P n S n Cl h Ar g K a Ca e Sc t Ti t V t Cr t Mn t Fe t Co t Ni t Cu t Zn t Ga p Ge m As m Se n Br h Kr g Rb a Sr e Y t Zr t Nb t Mo t Tc t Ru t Rh t Pd t Ag t Cd t In p Sn p Sb m Te m I h Xe g Cs a Ba e La l Ce l Pr l Nd l Pm l Sm l Eu l Gd l Tb l Dy l Ho l Er l Tm l Yb l Lu l Hf t Ta t W t Re t Os t Ir t Pt t Au t Hg t Tl p Pb p Bi p Po m At h Rn g Fr a Ra e Ac c Th c Pa c U c Np c Pu c Am c Cm c Bk c Cf c Es c Fm c Md c No c Lr t Rf t Db t Sg t Bh t Hs t Mt t Ds t Rg t Cn t Nh p Fl p Mc p Lv p Ts h Og g';
+const _CHEM_CAT_MAP = (() => {
+  const parts = _CHEM_CAT_STR.split(' ');
+  const map = {};
+  for (let i = 0; i < parts.length; i += 2) map[parts[i]] = parts[i + 1];
+  return map;
+})();
+
+export function elementCategory(symbol) {
+  return _CHEM_CAT_MAP[symbol] ?? 't';
+}
+
+// Eğitim amaçlı temel kabuk elektron dizilimi (2, 8, 18, 32 kapasite + s/d geçiş düzeni).
+export function electronShells(z) {
+  if (!(z >= 1 && z <= 118)) throw new Error('Atom numarası 1 ile 118 arasında olmalı.');
+  const order = [
+    [0, 2], [1, 2], [1, 6], [2, 2], [2, 6], [3, 2], [2, 10], [3, 6],
+    [4, 2], [3, 10], [4, 6], [5, 2], [3, 14], [4, 10], [5, 6],
+    [6, 2], [4, 14], [5, 10], [6, 6],
+  ];
+  const shells = [0, 0, 0, 0, 0, 0, 0];
+  let rem = z;
+  for (const [idx, cap] of order) {
+    if (rem <= 0) break;
+    const put = Math.min(rem, cap);
+    shells[idx] += put;
+    rem -= put;
+  }
+  while (shells.length > 1 && shells[shells.length - 1] === 0) shells.pop();
+  return shells;
+}
+
+export function elementDetails(symbol) {
+  const row = ELEMENTS.find(e => e[0] === symbol);
+  if (!row) return null;
+  const [sym, name, z, group, period] = row;
+  const category = elementCategory(sym);
+  const catMeta = ELEMENT_CATEGORIES[category] ?? { label: 'Diğer', color: '#64748b' };
+  return {
+    symbol: sym,
+    name,
+    z,
+    group,
+    period,
+    mass: ATOMIC_MASS[sym] ?? null,
+    category,
+    categoryLabel: catMeta.label,
+    categoryColor: catMeta.color,
+    shells: electronShells(z),
+  };
+}
+
+export const INDICATORS = ['fenolftalein', 'metil_oranj', 'bromtimol', 'evrensel'];
+
+// pH değerine ve seçilen indikatöre göre çözelti rengi ve durum etiketi.
+export function indicatorColor(pH, type = 'fenolftalein') {
+  const val = Math.max(0, Math.min(14, Number(pH)));
+  if (type === 'metil_oranj') {
+    if (val < 3.1) return { color: '#e53935', label: 'Kırmızı (asidik)', range: 'pH < 3,1' };
+    if (val <= 4.4) return { color: '#fb8c00', label: 'Turuncu (geçiş aralığı)', range: '3,1 – 4,4' };
+    return { color: '#fdd835', label: 'Sarı (bazik/nötr)', range: 'pH > 4,4' };
+  }
+  if (type === 'bromtimol') {
+    if (val < 6.0) return { color: '#facc15', label: 'Sarı (asidik)', range: 'pH < 6,0' };
+    if (val <= 7.6) return { color: '#22c55e', label: 'Yeşil (nötr bölge)', range: '6,0 – 7,6' };
+    return { color: '#2563eb', label: 'Mavi (bazik)', range: 'pH > 7,6' };
+  }
+  if (type === 'evrensel') {
+    if (val < 2.5) return { color: '#dc2626', label: 'Kırmızı (kuvvetli asit)', range: '0 – 2,5' };
+    if (val < 4.5) return { color: '#f97316', label: 'Turuncu (zayıf asit)', range: '2,5 – 4,5' };
+    if (val < 6.2) return { color: '#eab308', label: 'Sarı (hafif asidik)', range: '4,5 – 6,2' };
+    if (val <= 7.8) return { color: '#22c55e', label: 'Yeşil (nötr)', range: '6,2 – 7,8' };
+    if (val < 9.5) return { color: '#0ea5e9', label: 'Camgöbeği / Mavi (zayıf baz)', range: '7,8 – 9,5' };
+    if (val < 11.5) return { color: '#3b82f6', label: 'Koyu mavi (bazik)', range: '9,5 – 11,5' };
+    return { color: '#7e22ce', label: 'Mor (kuvvetli baz)', range: '11,5 – 14' };
+  }
+  // Varsayılan: Fenolftalein
+  if (val < 8.2) return { color: '#e6f2f7', label: 'Renksiz (asidik / nötr)', range: 'pH < 8,2' };
+  if (val <= 10.0) return { color: '#f48fb1', label: 'Açık pembe (dönüm bölgesi)', range: '8,2 – 10,0' };
+  return { color: '#db2777', label: 'Koyu magenta (kuvvetli bazik)', range: 'pH > 10,0' };
+}
+
+// İdeal gaz yasası: P·V = n·R·T (R = 0.08206 L·atm/(mol·K)). Bilinmeyen değişkeni null bırakın.
+export const GAS_CONSTANT = 0.08206;
+
+export function idealGas({ P = null, V = null, n = null, T = null } = {}) {
+  const missing = ['P', 'V', 'n', 'T'].filter(k => {
+    const v = ({ P, V, n, T })[k];
+    return v === null || v === undefined || v === '' || Number.isNaN(Number(v));
+  });
+  if (missing.length !== 1) throw new Error('Dört değişkenden tam olarak üçünü girin, birini boş bırakın.');
+  const target = missing[0];
+  if (target !== 'P' && !(P > 0)) throw new Error('Basınç (P) sıfırdan büyük olmalı.');
+  if (target !== 'V' && !(V > 0)) throw new Error('Hacim (V) sıfırdan büyük olmalı.');
+  if (target !== 'n' && !(n > 0)) throw new Error('Mol sayısı (n) sıfırdan büyük olmalı.');
+  if (target !== 'T' && !(T > 0)) throw new Error('Sıcaklık (T, Kelvin) sıfırdan büyük olmalı.');
+
+  let value;
+  if (target === 'P') value = (n * GAS_CONSTANT * T) / V;
+  else if (target === 'V') value = (n * GAS_CONSTANT * T) / P;
+  else if (target === 'n') value = (P * V) / (GAS_CONSTANT * T);
+  else value = (P * V) / (n * GAS_CONSTANT);
+  return { target, value: Number(value.toFixed(4)) };
+}
+
+// Yüzde verim (%) = (gerçek verim / kuramsal verim) × 100.
+export function percentYield(actualG, theoreticalG) {
+  if (!(theoreticalG > 0)) throw new Error('Kuramsal verim sıfırdan büyük olmalı.');
+  if (!(actualG >= 0)) throw new Error('Gerçek verim sıfır ya da pozitif olmalı.');
+  return Number(((actualG / theoreticalG) * 100).toFixed(2));
+}
+

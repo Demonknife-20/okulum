@@ -130,6 +130,26 @@ export const GUIDES = {
       { id: 'soda', text: 'Aynı tüpe Sodyum bikarbonat (NaHCO₃) ekleyin.', check: s => anyTube(s, t => t.contents.includes('sirke') && t.contents.includes('kabartma_tozu')) },
     ],
   },
+  alev_deneyi: {
+    title: 'Alev rengi deneyi (emisyon)',
+    summary: 'Lityum klorür, tuz veya bakır sülfat örneğini bek alevi üzerinde ısıtarak karakteristik emisyon rengini gözleyin.',
+    steps: [
+      { id: 'gozluk', text: 'Koruyucu gözlüğü giyin.', check: s => hasWorn(s, 'gozluk') },
+      { id: 'tripod', text: 'Üç ayaklıyı ocağın üstüne kurun.', check: s => s.tripodOn === true },
+      { id: 'yak', text: 'Ocağı yakın.', check: s => s.lit === true },
+      { id: 'tuz', text: 'Bir tüpe Lityum klorür (LiCl), Bakır sülfat (CuSO₄) ya da tuz ekleyin.', check: s => anyTube(s, t => ['lityum_klorur', 'bakir_sulfat', 'tuz', 'potasyum_iyodur', 'kalsiyum_karbonat'].some(k => t.contents.includes(k))) },
+      { id: 'isit', text: 'Tüpü üçayağın üzerine koyup 85 °C üzerine ısıtarak alev rengi değişimini izleyin.', check: s => anyTube(s, t => ['lityum_klorur', 'bakir_sulfat', 'tuz', 'potasyum_iyodur', 'kalsiyum_karbonat'].some(k => t.contents.includes(k)) && t.temp >= 85) },
+    ],
+  },
+  fil_disi: {
+    title: 'Katalitik O₂ çıkışı (Fil dişi tepkimesi)',
+    summary: 'Hidrojen peroksit üzerine potasyum iyodür ekleyerek ekzotermik oksijen çıkışı ve ısınmayı izleyin.',
+    steps: [
+      { id: 'ekipman', text: 'Gözlük ve eldiveni giyin.', check: s => hasWorn(s, 'gozluk') && hasWorn(s, 'eldiven') },
+      { id: 'h2o2', text: 'Bir tüpe Hidrojen peroksit (H₂O₂) dökün.', check: s => anyTube(s, t => t.contents.includes('hidrojen_peroksit')) },
+      { id: 'ki', text: 'Aynı tüpe katalizör olarak Potasyum iyodür (KI) ekleyin.', check: s => anyTube(s, t => t.contents.includes('hidrojen_peroksit') && t.contents.includes('potasyum_iyodur')) },
+    ],
+  },
 };
 
 // Verilen deneyde ilk tamamlanmamış adımı ve tamamlanan adım sayısını döndürür

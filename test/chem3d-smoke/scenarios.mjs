@@ -91,15 +91,24 @@ api.useMachine('extractor'); RAF.step(16);
 check('çeker aspiratör çalıştırıldı', last().machines?.extractorOn === true);
 check('kamera odak presetleri çalışıyor', api.focusView('machines_r') === true && api.focusView('shelves') === true);
 
-// 9b. Yeni bileşikler: Demir(III) + Tiyosiyanat kan kırmızısı kompleksi ve UV-Vis (447 nm)
+// 9b. Yeni bileşikler: Demir(III) + Tiyosiyanat kan kırmızısı kompleksi, rxnSummary ve UV-Vis (447 nm)
 api.reset(); RAF.step(16);
 api.select('demir3_klorur'); hitWith(tubeRoot()); press(); RAF.step(16);
 api.select('tiyosiyanat'); hitWith(tubeRoot()); press(); RAF.step(16);
 api.useMachine('spectro'); RAF.step(16);
-check('yeni bileşik kompleksi spektrofotometre ölçümü (447 nm)', /447 nm/.test(last().machines?.spectroPeak ?? ''), String(last().machines?.spectroPeak));
+check('yeni bileşik kompleksi spektrofotometre ölçümü (447 nm)', /447 nm/.test(last().machines?.spectroPeak ?? '') && last().spectrum?.peakNm === 447, String(last().machines?.spectroPeak));
+check('tepkime özeti ve denklem yayınlanıyor', last().rxnSummary?.id === 'kan_kompleks' && Boolean(last().rxnSummary?.eq), String(last().rxnSummary?.eq ?? ''));
+
+// 9c. Lityum klorür ve Evrensel İndikatör raflarda mevcut ve kullanılabilir
+api.reset(); RAF.step(16);
+api.select('lityum_klorur'); hitWith(tubeRoot()); press(); RAF.step(16);
+api.select('evrensel_indikator'); hitWith(tubeRoot()); press(); RAF.step(16);
+check('LiCl ve evrensel indikatör tüpe eklenebiliyor', tubeRoot().userData.contents.includes('lityum_klorur') && tubeRoot().userData.contents.includes('evrensel_indikator'), tubeRoot().userData.contents.join(','));
+check('alev emisyonu verisi taşınıyor (Li+)', /Lityum/.test(last().rxnSummary?.flame?.element ?? ''), String(last().rxnSummary?.flame?.element ?? ''));
 
 // 10. Sıfırlama ve uzun simülasyon (hata yakalamak için)
 for (let i = 0; i < 300; i += 1) RAF.step(33);
 check('300 kare hatasız', true);
 console.log(failures ? `\n${failures} başarısız` : '\nTüm sahne senaryoları geçti');
 process.exitCode = failures ? 1 : 0;
+

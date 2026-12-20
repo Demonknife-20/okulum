@@ -15,18 +15,20 @@ import {
   SUBSTANCES, ELEMENTS, elementLayout, ensureElementSubstance,
   applicableReactions, stepTemperature, doseRate, requiredPpe, missingPpe, elementInfo, itemMass, productsFor,
   POUR_AMOUNT, CAPACITY_ML, fillFraction, amountsMixture,
+  flameEmissionFor, tubePhaseVisual, latestReactionSummary,
 } from './chemistry.js';
 
 const SHELF_KEYS = [
-  'su', 'asit', 'baz', 'fenolftalein', 'etanol', 'yag', 'permanganat', 'bakir_sulfat', 'gumus_nitrat', 'potasyum_iyodur', 'demir3_klorur',
-  'tiyosiyanat', 'hidrojen_peroksit', 'sirke', 'amonyak', 'toz', 'tuz', 'efervesan', 'kabartma_tozu', 'kalsiyum_karbonat', 'cinko_toz', 'kagit',
-  'kibrit', 'tripod', 'termometre', 'tup', 'pipet', 'buret', 'balon', 'cimbiz', 'radyasyon',
+  'su', 'asit', 'baz', 'fenolftalein', 'evrensel_indikator', 'etanol', 'yag', 'permanganat', 'bakir_sulfat', 'gumus_nitrat', 'potasyum_iyodur',
+  'demir3_klorur', 'tiyosiyanat', 'hidrojen_peroksit', 'sirke', 'amonyak', 'lityum_klorur', 'toz', 'tuz', 'efervesan', 'kabartma_tozu', 'kalsiyum_karbonat',
+  'cinko_toz', 'kagit', 'kibrit', 'tripod', 'termometre', 'tup', 'pipet', 'buret', 'balon', 'cimbiz', 'radyasyon',
 ];
 const PPE_KEYS = ['eldiven', 'gozluk', 'onluk'];
 const ICONS = {
   pipet: '💉', buret: '🧪', balon: '⚗️', etanol: '🍶', yag: '🫒', permanganat: '🟣', bakir_sulfat: '🔵',
   cinko_toz: '⚙️', kalsiyum_karbonat: '🦴', gumus_nitrat: '🥈', potasyum_iyodur: '🟡', demir3_klorur: '🟠',
   tiyosiyanat: '🩸', hidrojen_peroksit: '🫧', kabartma_tozu: '🧂', sirke: '🍋', amonyak: '💨',
+  lityum_klorur: '🔥', evrensel_indikator: '🌈',
   su: '💧', asit: '🧪', baz: '🧫', fenolftalein: '🩷', toz: '⚪', tuz: '🧂', efervesan: '💊', kagit: '📄',
   kibrit: '🔥', tripod: '🔺', termometre: '🌡️', tup: '🧪', cimbiz: '🥢', radyasyon: '☢️',
   eldiven: '🧤', gozluk: '🥽', onluk: '🥼',
@@ -236,6 +238,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     asit: { f: 'HCl', n: 'Hidroklorik Asit', band: '#d32f2f', cap: 0xc62828 },
     baz: { f: 'NaOH', n: 'Sodyum Hidroksit', band: '#3949ab', cap: 0x283593 },
     fenolftalein: { f: 'Ind.', n: 'Fenolftalein', band: '#c2185b' },
+    evrensel_indikator: { f: 'pH 1-14', n: 'Evrensel İndikatör', band: '#16a34a' },
     etanol: { f: 'C₂H₅OH', n: 'Etanol', band: '#00897b' },
     yag: { f: 'YAĞ', n: 'Zeytinyağı', band: '#d4a017' },
     permanganat: { f: 'KMnO₄', n: 'K. Permanganat', band: '#7b1fa2', amber: true },
@@ -247,6 +250,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     hidrojen_peroksit: { f: 'H₂O₂', n: 'H. Peroksit (%6)', band: '#0288d1', amber: true },
     sirke: { f: 'CH₃COOH', n: 'Asetik Asit', band: '#e65100', cap: 0xbf360c },
     amonyak: { f: 'NH₃', n: 'Amonyak (1 M)', band: '#1565c0', cap: 0x1565c0 },
+    lityum_klorur: { f: 'LiCl', n: 'Lityum Klorür', band: '#e11d48' },
     toz: { f: 'C₁₂H₂₂O₁₁', n: 'Şeker Tozu', band: '#546e7a' },
     tuz: { f: 'NaCl', n: 'Sofra Tuzu', band: '#455a64' },
     efervesan: { f: 'NaHCO₃+', n: 'Efervesan Tablet', band: '#f9a825' },
@@ -1294,10 +1298,22 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     const content = new THREE.Mesh(lathe(TUBE_INNER), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.12, transparent: true, opacity: 0.9, clearcoat: 0.6 }));
     content.visible = false;
     content.position.y = -0.18;
+    const precipitate = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.104, 0.11, 0.026, 20),
+      new THREE.MeshStandardMaterial({ color: 0xf5f7fa, roughness: 0.72 })
+    );
+    precipitate.position.y = -0.175;
+    precipitate.visible = false;
+    const topLayer = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.113, 0.113, 0.036, 20),
+      new THREE.MeshPhysicalMaterial({ color: 0xe6c35c, roughness: 0.14, transparent: true, opacity: 0.88 })
+    );
+    topLayer.position.y = -0.05;
+    topLayer.visible = false;
     const rim = new THREE.Mesh(new THREE.TorusGeometry(shape === 'flask' ? 0.072 : 0.132, 0.006, 8, 28), glassMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = shape === 'flask' ? 0.22 : 0.21;
-    root.add(glass, content, rim);
+    root.add(glass, content, precipitate, topLayer, rim);
     [0.05, 0.1, 0.15, 0.19].forEach((y, i) => {
       const mark = new THREE.Mesh(new THREE.BoxGeometry(i % 2 ? 0.03 : 0.05, 0.003, 0.003), new THREE.MeshBasicMaterial({ color: 0xcfd8dc }));
       mark.position.set(0.14, y - 0.05, 0);
@@ -1305,7 +1321,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     });
     root.position.set(x, TOP + 0.22, z);
     root.userData = {
-      kind: 'tube', content, contents: [], amounts: {}, capacity: shape === 'flask' ? CAPACITY_ML.flask : CAPACITY_ML.tube, lastAdded: null, reacted: new Set(), reactionColor: null,
+      kind: 'tube', content, precipitate, topLayer, contents: [], amounts: {}, capacity: shape === 'flask' ? CAPACITY_ML.flask : CAPACITY_ML.tube, lastAdded: null, reacted: new Set(), reactionColor: null,
       target: new THREE.Color(0xffffff), fx: [], emitAcc: {}, temp: 20, volume: 1, home: [x, z], added: {}, shape, onMachine: null,
     };
     scene.add(root);
@@ -1654,9 +1670,12 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
   const emit = (message, tone, info) => {
     if (disposed) return;
     heldEl.textContent = heldLabel();
+    const activeTube = activeSampleTube();
     onStatus({
       hottest: hottest(), selected: heldKey, carrying: Boolean(carried), burnerOn: lit, message, tone, info, worn: [...worn],
       machines: machineSnapshot(),
+      rxnSummary: activeTube ? latestReactionSummary(activeTube.userData.reacted, activeTube.userData.contents) : null,
+      spectrum: spectroResult,
       snapshot: { worn: [...worn], lit, tripodOn, evaporated: evaporatedOnce, tubes: tubes.map(t => ({ contents: [...t.userData.contents], amounts: { ...t.userData.amounts }, temp: t.userData.temp })) },
     });
   };
@@ -1692,6 +1711,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     if (has('demir3_klorur')) return { pH: 1.95, cond: 39.4, label: 'Asidik Fe³⁺ hidrolizi' };
     if (has('bakir_sulfat')) return { pH: 4.55, cond: 19.2, label: 'Asidik tuz çözeltisi' };
     if (has('gumus_nitrat')) return { pH: 5.65, cond: 16.4, label: 'Gümüş nitrat çözeltisi' };
+    if (has('lityum_klorur')) return { pH: 6.92, cond: 28.4, label: 'Lityum klorür (LiCl)' };
     if (has('potasyum_iyodur')) return { pH: 6.95, cond: 18.2, label: 'Potasyum iyodür çözeltisi' };
     if (has('tiyosiyanat')) return { pH: 6.85, cond: 22.1, label: 'Tiyosiyanat çözeltisi' };
     if (has('hidrojen_peroksit')) return { pH: 5.2, cond: 0.35, label: 'Hidrojen peroksit (%6)' };
@@ -1700,23 +1720,28 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
     if (has('kalsiyum_karbonat')) return { pH: 8.35, cond: 6.4, label: 'Zayıf bazik süspansiyon' };
     if (has('tuz')) return { pH: 7.02, cond: 46.5, label: 'İyonik tuzlu su' };
     if (has('permanganat')) return { pH: 6.95, cond: 14.8, label: 'Permanganat çözeltisi' };
+    if (has('evrensel_indikator')) return { pH: 7.0, cond: 0.4, label: 'Evrensel indikatör (pH 7)' };
     if (has('etanol') || has('yag')) return { pH: 7.0, cond: 0.02, label: 'İletken olmayan organik sıvı' };
     return { pH: 7.0, cond: 0.12, label: 'Saf / nötr çözelti' };
   };
 
   const computeSpectrum = tube => {
     const d = tube.userData;
-    if (!d.contents.length) return { peak: '—', abs: '0.00', color: 0x90a4ae, note: 'Tüp boş, ışık tam geçti.' };
+    if (!d.contents.length) return { peak: '—', peakNm: 0, abs: '0.00', absVal: 0, color: 0x90a4ae, note: 'Tüp boş, ışık tam geçti.' };
     const has = k => d.contents.includes(k);
-    if (has('demir3_klorur') && has('tiyosiyanat')) return { peak: '447 nm', abs: '1.65 A', color: 0xc62828, note: 'Kan kırmızısı [Fe(SCN)]²⁺ kompleksi şiddetli soğurma.' };
-    if (has('bakir_sulfat') && has('amonyak')) return { peak: '610 nm', abs: '1.34 A', color: 0x3949ab, note: 'Derin lacivert [Cu(NH₃)₄]²⁺ koordinasyon kompleksi.' };
-    if (has('gumus_nitrat') && has('potasyum_iyodur')) return { peak: '425 nm', abs: '1.12 A', color: 0xfdd835, note: 'Sarı AgI koloidal çökelti saçılımı.' };
-    if (has('permanganat')) return { peak: '525 nm', abs: '1.42 A', color: 0xab47bc, note: 'MnO₄⁻ iyonu yeşil bölgede güçlü soğurma (mor renk).' };
-    if ((has('baz') || has('amonyak')) && has('fenolftalein') && !d.reacted.has('renk_kaybi')) return { peak: '553 nm', abs: '1.18 A', color: 0xff4fa3, note: 'Bazik fenolftalein kromoforu (pembe pik).' };
-    if (has('bakir_sulfat') && !d.reacted.has('bakir_cokme')) return { peak: '810 nm', abs: '0.88 A', color: 0x29b6f6, note: '[Cu(H₂O)₆]²⁺ kompleksi kırmızı-NIR soğurması (mavi çözelti).' };
-    if (has('demir3_klorur')) return { peak: '395 nm', abs: '0.76 A', color: 0xfb8c00, note: 'Fe³⁺ sulu iyonu mavi-mor sınırda soğurma (kehribar renk).' };
-    if (has('yag')) return { peak: '412 nm', abs: '0.54 A', color: 0xffca28, note: 'Karotenoid / bitkisel yağ soğurma bandı.' };
-    return { peak: '215 nm (UV)', abs: '0.08 A', color: 0x80deea, note: 'Görünür bölgede saydam çözelti (düşük absorbans).' };
+    if (has('demir3_klorur') && has('tiyosiyanat')) return { peak: '447 nm', peakNm: 447, abs: '1.65 A', absVal: 1.65, color: 0xc62828, note: 'Kan kırmızısı [Fe(SCN)]²⁺ kompleksi şiddetli soğurma.' };
+    if (has('bakir_sulfat') && has('amonyak')) return { peak: '610 nm', peakNm: 610, abs: '1.34 A', absVal: 1.34, color: 0x3949ab, note: 'Derin lacivert [Cu(NH₃)₄]²⁺ koordinasyon kompleksi.' };
+    if (has('gumus_nitrat') && has('potasyum_iyodur')) return { peak: '425 nm', peakNm: 425, abs: '1.12 A', absVal: 1.12, color: 0xfdd835, note: 'Sarı AgI koloidal çökelti saçılımı.' };
+    if (has('permanganat')) return { peak: '525 nm', peakNm: 525, abs: '1.42 A', absVal: 1.42, color: 0xab47bc, note: 'MnO₄⁻ iyonu yeşil bölgede güçlü soğurma (mor renk).' };
+    if ((has('baz') || has('amonyak')) && has('fenolftalein') && !d.reacted.has('renk_kaybi')) return { peak: '553 nm', peakNm: 553, abs: '1.18 A', absVal: 1.18, color: 0xff4fa3, note: 'Bazik fenolftalein kromoforu (pembe pik).' };
+    if (has('evrensel_indikator') && (has('asit') || has('sirke'))) return { peak: '518 nm', peakNm: 518, abs: '1.25 A', absVal: 1.25, color: 0xef4444, note: 'Asidik evrensel indikatör soğurma bandı (kırmızı/turuncu).' };
+    if (has('evrensel_indikator') && (has('baz') || has('amonyak'))) return { peak: '582 nm', peakNm: 582, abs: '1.32 A', absVal: 1.32, color: 0x6366f1, note: 'Bazik evrensel indikatör soğurma bandı (indigo-mor).' };
+    if (has('evrensel_indikator')) return { peak: '620 nm', peakNm: 620, abs: '0.72 A', absVal: 0.72, color: 0x10b981, note: 'Nötr evrensel indikatör (zümrüt yeşil).' };
+    if (has('bakir_sulfat') && !d.reacted.has('bakir_cokme')) return { peak: '810 nm', peakNm: 810, abs: '0.88 A', absVal: 0.88, color: 0x29b6f6, note: '[Cu(H₂O)₆]²⁺ kompleksi kırmızı-NIR soğurması (mavi çözelti).' };
+    if (has('demir3_klorur')) return { peak: '395 nm', peakNm: 395, abs: '0.76 A', absVal: 0.76, color: 0xfb8c00, note: 'Fe³⁺ sulu iyonu mavi-mor sınırda soğurma (kehribar renk).' };
+    if (has('yag')) return { peak: '412 nm', peakNm: 412, abs: '0.54 A', absVal: 0.54, color: 0xffca28, note: 'Karotenoid / bitkisel yağ soğurma bandı.' };
+    if (has('lityum_klorur')) return { peak: '671 nm', peakNm: 671, abs: '0.62 A', absVal: 0.62, color: 0xf43f5e, note: 'Li⁺ karakteristik emisyon/soğurma referansı (671 nm).' };
+    return { peak: '215 nm (UV)', peakNm: 215, abs: '0.08 A', absVal: 0.08, color: 0x80deea, note: 'Görünür bölgede saydam çözelti (düşük absorbans).' };
   };
 
   // ---------- Tepkimeler ----------
@@ -2032,6 +2057,8 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       d.reacted.clear();
       d.reactionColor = null;
       d.content.visible = false;
+      if (d.precipitate) d.precipitate.visible = false;
+      if (d.topLayer) d.topLayer.visible = false;
       for (let i = 0; i < 14; i += 1) spawn(SINK_POS[0], TOP + 0.16, SINK_POS[1], 0x81d4fa, 0.25, 0.18, 0.6);
       return say('Tüp muslukta durulandı ve 20 °C oda sıcaklığına soğutuldu.', 'ok');
     }
@@ -2506,9 +2533,26 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
       carried.position.lerp(camera.localToWorld(_vInHand), Math.min(1, dt * 13));
     }
 
+    let activeFlame = null;
+    for (const tube of tubes) {
+      const d = tube.userData;
+      const inRange = Math.hypot(tube.position.x - BURNER_POS[0], tube.position.z - BURNER_POS[1]) < HEAT_RANGE;
+      const onGauze = tripodOn && inRange && tube !== carried && !d.onMachine;
+      if (lit && onGauze && d.temp >= 65) {
+        const em = flameEmissionFor(d.contents);
+        if (em) activeFlame = em;
+      }
+    }
     flame.visible = lit;
     tripod.visible = tripodOn;
-    if (lit) flame.scale.set(1 + Math.sin(time * 18) * 0.08, 1 + Math.sin(time * 23) * 0.12, 1 + Math.sin(time * 18) * 0.08);
+    if (lit) {
+      flame.scale.set(1 + Math.sin(time * 18) * 0.08, 1 + Math.sin(time * 23) * 0.12, 1 + Math.sin(time * 18) * 0.08);
+      const cLerp = Math.min(1, dt * 6);
+      outerFlame.material.color?.lerp?.(tmpColor.set(activeFlame ? activeFlame.color : 0xff7a1a), cLerp);
+      outerFlame.material.emissive?.lerp?.(tmpColor.set(activeFlame ? activeFlame.color : 0xff5500), cLerp);
+      innerFlame.material.color?.lerp?.(tmpColor.set(activeFlame ? activeFlame.color : 0x64d8ff), cLerp);
+      flameLight.color?.lerp?.(tmpColor.set(activeFlame ? activeFlame.color : 0xff8a2b), cLerp);
+    }
     flameLight.position.set(BURNER_POS[0], TOP + 0.34, BURNER_POS[1]);
     flameLight.intensity = lit ? 1.2 + Math.sin(time * 15) * 0.15 : 0;
 
@@ -2639,6 +2683,18 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
         d.content.position.y = -0.18;
         d.content.material.color.lerp(d.reactionColor ?? averageColor(d), Math.min(1, dt * (d.onMachine === 'stirrer' && stirrerMode > 0 ? 10 : 4)));
       }
+      const pv = tubePhaseVisual(d.contents, d.reacted);
+      if (d.precipitate) {
+        d.precipitate.visible = Boolean(pv.precipitateColor);
+        if (pv.precipitateColor) d.precipitate.material.color.set(pv.precipitateColor);
+      }
+      if (d.topLayer) {
+        d.topLayer.visible = Boolean(pv.topLayerColor) && level > 0.08;
+        if (d.topLayer.visible) {
+          d.topLayer.material.color.set(pv.topLayerColor);
+          d.topLayer.position.y = -0.18 + Math.max(0.04, level * CONTENT_H) - 0.018;
+        }
+      }
       const fxRateMul = extractorOn ? 0.4 : 1;
       for (const fx of d.fx) {
         if (d.temp < fx.minTemp) continue;
@@ -2721,8 +2777,9 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
           surfaceTemp = lit && dBurner < 0.7 ? 21.2 + Math.max(0, 0.7 - dBurner) * 48 : 21.2;
         }
         lcdVal.textContent = surfaceTemp !== null ? `${surfaceTemp.toFixed(1)} °C` : '— °C';
+        const flameEm = t ? flameEmissionFor(t.userData.contents) : null;
         lcdInfo.textContent = t
-          ? tubeInfo(t)
+          ? `${tubeInfo(t)}${flameEm ? ` · Alev: ${flameEm.label} (${flameEm.wavelength} nm)` : ''}`
           : rKind === 'burner'
             ? (lit ? 'Brülör alev konisi aktif (~420 °C)' : 'Brülör kapalı (22.4 °C)')
             : rKind === 'distiller'
@@ -2732,7 +2789,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
                 : 'Lazeri bir tüp veya cihaza doğrultun';
         if (heldThermoScreen) {
           const accent = surfaceTemp !== null && surfaceTemp >= 60 ? '#ff8a65' : '#86f5bf';
-          const tag = t ? 'Tüp okundu' : rKind === 'burner' ? 'Brülör' : hit?.point ? 'Yüzey IR' : 'Nişan al';
+          const tag = t ? (flameEm ? `Alev: ${flameEm.element}` : 'Tüp okundu') : rKind === 'burner' ? 'Brülör' : hit?.point ? 'Yüzey IR' : 'Nişan al';
           heldThermoScreen.draw('LAZER IR', surfaceTemp !== null ? `${surfaceTemp.toFixed(1)}°C` : 'ODAK', accent, tag);
         }
       } else if (heldKey === 'radyasyon') {
@@ -2921,6 +2978,8 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
         Object.assign(d, { contents: [], amounts: {}, lastAdded: null, reactionColor: null, fx: [], emitAcc: {}, temp: 20, volume: 1, home: [TUBE_START[i][0], TUBE_START[i][1]], added: {}, onMachine: null });
         d.reacted.clear();
         d.content.visible = false;
+        if (d.precipitate) d.precipitate.visible = false;
+        if (d.topLayer) d.topLayer.visible = false;
         d.target.set(0xffffff);
         tube.visible = true;
         tube.position.set(TUBE_START[i][0], TOP + 0.22, TUBE_START[i][1]);

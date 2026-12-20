@@ -4286,3 +4286,95 @@ a.stat-link .stat-value{color:var(--brand)!important}
   .c3d-metric span{display:none}
   .chem3d-keys .chem3d-key:nth-child(n+3){display:none}
 }
+
+/* ==========================================================================
+   KİMYA 2B & 3B ANALİZ YENİLİKLERİ (v13)
+   ========================================================================== */
+.chem-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.chem-filters{display:flex;flex-wrap:wrap;gap:6px}
+.chem-filter{
+  border:1px solid var(--line);background:var(--surface);color:var(--ink-2);
+  border-radius:8px;padding:6px 10px;font:600 12px/1.2 var(--f-body);cursor:pointer;
+  transition:background-color .15s ease,border-color .15s ease,color .15s ease;
+}
+.chem-filter:hover{border-color:var(--brand);color:var(--ink)}
+.chem-filter.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.chem-el-search{width:min(240px,100%);min-height:34px!important;font-size:13px!important}
+
+/* Periyodik tablo kategori vurguları ve süzme durumu */
+.el-cell{transition:opacity .15s ease,transform .12s ease,border-color .15s ease}
+.el-cell[data-cat="a"]{border-top:2.5px solid #e07a3f}
+.el-cell[data-cat="e"]{border-top:2.5px solid #d49a2a}
+.el-cell[data-cat="t"]{border-top:2.5px solid #4d7ea8}
+.el-cell[data-cat="p"]{border-top:2.5px solid #5c8d89}
+.el-cell[data-cat="m"]{border-top:2.5px solid #3b8c6e}
+.el-cell[data-cat="n"]{border-top:2.5px solid #2b8a57}
+.el-cell[data-cat="h"]{border-top:2.5px solid #0d9488}
+.el-cell[data-cat="g"]{border-top:2.5px solid #7c5cbf}
+.el-cell[data-cat="l"]{border-top:2.5px solid #6b8e23}
+.el-cell[data-cat="c"]{border-top:2.5px solid #c0566b}
+.el-cell.is-dim{opacity:.22}
+.el-cell.is-match{border-color:var(--brand)}
+.el-cell.is-selected{outline:2px solid var(--brand);outline-offset:1px;background:var(--brand-soft)}
+
+/* Element Bilgi Kartı */
+.chem-inspector{
+  display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;
+  padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);
+}
+.chem-ins-sym{
+  --el-accent:var(--brand,#1b6b50);
+  width:56px;height:56px;border-radius:10px;display:grid;place-items:center;
+  font-size:22px;font-weight:800;color:var(--ink);background:var(--surface);
+  border:1.5px solid color-mix(in srgb,var(--el-accent) 60%,var(--line));
+}
+.chem-ins-main{min-width:0;display:grid;gap:5px}
+.chem-ins-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}
+.chem-ins-top strong{font-size:15px;color:var(--ink)}
+.chem-ins-cat{font-size:12px;font-weight:600;color:var(--brand)}
+.chem-ins-metrics{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12.5px;color:var(--muted)}
+.chem-ins-metrics b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* Hızlı sentez şablonları */
+.chem-presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chem-presets-lbl{font-size:12px;font-weight:600;color:var(--muted);margin-right:2px}
+.chem-known li small{margin-left:auto;font-variant-numeric:tabular-nums}
+
+/* Titrasyon indikatör önizleme & büret kısayolları */
+.titration-steps{display:flex;flex-wrap:wrap;gap:6px}
+.titration-preview{
+  display:flex;align-items:center;gap:12px;padding:10px 12px;
+  border-radius:10px;border:1px solid var(--line);background:var(--surface-2);
+}
+.titration-flask{
+  --liq-color:#e6f2f7;width:36px;height:40px;display:grid;place-items:center;flex:0 0 auto;color:var(--ink-2);
+}
+.titration-flask svg{width:34px;height:38px}
+.titration-liquid{fill:var(--liq-color);transition:fill .2s ease}
+.titration-meta{display:grid;gap:2px;min-width:0}
+.titration-meta strong{font-size:13px;color:var(--ink);line-height:1.2}
+.titration-meta small{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* 3B Durum: Tepkime Denklemi ve UV-Vis Spektrum Kartı */
+.c3d-rxn-card,.c3d-spec-card{
+  margin-top:8px;padding:10px 12px;border-radius:10px;
+  border:1px solid var(--line);background:var(--surface-2);display:grid;gap:5px;
+}
+.c3d-rxn-head,.c3d-spec-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.c3d-rxn-head strong{font-size:12.5px;color:var(--ink)}
+.c3d-rxn-type{font-size:11px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.04em}
+.c3d-rxn-eq{font:600 12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink-2);word-break:break-word}
+.c3d-rxn-sub{font-size:11.5px;color:var(--muted);line-height:1.4}
+.c3d-spec-head span{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.c3d-spec-head b{font-size:12px;color:var(--brand);font-variant-numeric:tabular-nums}
+#chem3d-spec-canvas{width:100%;height:92px;border-radius:8px;border:1px solid var(--line);display:block}
+
+[data-theme=dark] .chem-filter.active{color:#0b1c14}
+@media (max-width:720px){
+  .chem-inspector{grid-template-columns:48px minmax(0,1fr);gap:10px}
+  .chem-inspector [data-el-quick-add]{grid-column:1 / -1;justify-self:start}
+}
+@media (prefers-reduced-motion:reduce){
+  .el-cell,.chem-filter,.titration-liquid{transition:none}
+}
+

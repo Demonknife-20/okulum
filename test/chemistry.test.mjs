@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mixtureProps, applicableReactions, elementInfo, SUBSTANCES } from '../public/chemistry.js';
+import { mixtureProps, applicableReactions, elementInfo, SUBSTANCES, flameEmissionFor, tubePhaseVisual, latestReactionSummary } from '../public/chemistry.js';
 
 test('karışım özellikleri: su + toz', () => {
   const p = mixtureProps(['su', 'toz']);
@@ -49,3 +49,23 @@ test('yeni bileşikler ve tepkimeler: AgI çökelmesi, Fe-SCN kompleksi, Cu-NH3 
   assert.ok(sirke.some(r => r.id === 'sirke_bikarbonat' && r.fx?.type === 'bubbles'));
 });
 
+test('lityum klorür, evrensel indikatör, alev emisyonu ve çok fazlı tüp görseli', () => {
+  assert.ok(SUBSTANCES.lityum_klorur && SUBSTANCES.evrensel_indikator);
+  const li = applicableReactions({ contents: ['lityum_klorur', 'gumus_nitrat'], temp: 20, lastAdded: 'gumus_nitrat', reacted: new Set() });
+  assert.ok(li.some(r => r.id === 'lityum_gumus' && r.eq));
+  const fil = applicableReactions({ contents: ['hidrojen_peroksit', 'potasyum_iyodur'], temp: 20, lastAdded: 'potasyum_iyodur', reacted: new Set() });
+  assert.ok(fil.some(r => r.id === 'fil_disi' && r.heat > 0));
+  const evAsit = applicableReactions({ contents: ['evrensel_indikator', 'asit'], temp: 20, lastAdded: 'asit', reacted: new Set() });
+  assert.ok(evAsit.some(r => r.id === 'evrensel_asit'));
+
+  const em = flameEmissionFor(['lityum_klorur']);
+  assert.equal(em.nm, 671);
+  assert.match(em.element, /Lityum/);
+
+  const pv = tubePhaseVisual(['yag', 'su', 'gumus_nitrat', 'potasyum_iyodur'], new Set(['gumus_iyodur']));
+  assert.ok(pv.topLayerColor !== null && pv.precipitateColor !== null);
+
+  const summary = latestReactionSummary(new Set(['kan_kompleks']), ['demir3_klorur', 'tiyosiyanat']);
+  assert.equal(summary.id, 'kan_kompleks');
+  assert.ok(summary.eq && summary.products.length > 0);
+});

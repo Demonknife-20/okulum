@@ -3,7 +3,7 @@ import { renderMarkdown } from './markdown.js';
 import { enablePush, disablePush, isSubscribed } from './push.js';
 import { mountGraph } from './graph.js';
 import { projectile, trajectory, titrationPH, equivalenceVolume, titrationSeries, ohm, equivalentResistance, pendulum, thinLens, uniformlyAccelerated, kineticEnergy, potentialEnergy, waveSpeed, punnettSquare, dnaReplication, enzymeKinetics, photosynthesis, cellCycle, heartRate, springOscillator, springSeries, normalizeSortStep } from './labs.js';
-import { ELEMENTS, bestReaction, parseFormulaComp, atomComp, iconFor, molarMass, moles, molarity, dilutionVolume, strongAcidPH, strongBasePH } from './chem.js';
+import { ELEMENTS, bestReaction, parseFormulaComp, atomComp, iconFor, molarMass, moles, molarity, dilutionVolume, strongAcidPH, strongBasePH, ELEMENT_CATEGORIES, elementCategory, elementDetails, indicatorColor, idealGas, percentYield } from './chem.js';
 import { parseBase, toBase, truthTable, bubbleSortSteps, mergeSortSteps, quickSortSteps, textToBinary, binaryToText, hexToRgb, rgbToHex, binaryAdd } from './computing.js';
 import { runPython, highlightPython, pyHint } from './pyterm.js';
 import { fxEnabled, setFx } from './fx.js';
@@ -3888,6 +3888,24 @@ function labChemHtml() {
       <label class="field"><span>Asit hacmi: <b data-out="va">25</b> mL</span><input type="range" min="5" max="50" step="1" value="25" data-in="va"></label>
       <label class="field"><span>Baz (NaOH) derişimi</span><select data-in="cb">${options}</select></label>
       <label class="field"><span>Eklenen baz: <b data-out="vb">0</b> mL</span><input type="range" min="0" max="60" step="0.5" value="0" data-in="vb"></label>
+      <div class="titration-steps" role="group" aria-label="Hızlı büret kontrolü">
+        <button class="btn ghost sm" type="button" data-vb-step="0.5">+0,5 mL</button>
+        <button class="btn ghost sm" type="button" data-vb-step="1">+1 mL</button>
+        <button class="btn ghost sm" type="button" data-vb-eq>Eşdeğerlik</button>
+        <button class="btn ghost sm" type="button" data-vb-reset>Sıfırla</button>
+      </div>
+      <label class="field"><span>İndikatör</span><select data-in="ind">
+        <option value="fenolftalein" selected>Fenolftalein (8,2 – 10,0)</option>
+        <option value="metil_oranj">Metil oranj (3,1 – 4,4)</option>
+        <option value="bromtimol">Bromtimol mavisi (6,0 – 7,6)</option>
+        <option value="evrensel">Evrensel indikatör (1 – 14)</option>
+      </select></label>
+      <div class="titration-preview">
+        <span class="titration-flask" data-res="swatch" aria-hidden="true">
+          <svg viewBox="0 0 36 40" fill="none"><path d="M13 3h10M15 3v9l-9 18a4 4 0 0 0 3.6 5.8h16.8A4 4 0 0 0 30 30L21 12V3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path class="titration-liquid" d="M8.5 26h19l2.4 4.6a2.6 2.6 0 0 1-2.3 3.8H8.4a2.6 2.6 0 0 1-2.3-3.8L8.5 26z"/></svg>
+        </span>
+        <div class="titration-meta"><strong data-res="indlabel">Renksiz (asidik / nötr)</strong><small data-res="indrange">Geçiş: pH &lt; 8,2</small></div>
+      </div>
       <ul class="lab-results">
         <li>pH: <b data-res="ph">–</b></li>
         <li>Eşdeğerlik hacmi: <b data-res="veq">–</b> mL</li>
@@ -4043,6 +4061,23 @@ const CHEM_CALCS = [
     ['Asit pH (örn. HCl)', turkishNum(strongAcidPH(v.c))],
     ['Baz pH (örn. NaOH)', `${turkishNum(strongBasePH(v.c).pH)} (pOH ${turkishNum(strongBasePH(v.c).pOH)})`],
   ] },
+  { key: 'idealgaz', title: 'İdeal gaz yasası · P·V = n·R·T', fields: [
+    { name: 'solve', label: 'Hesaplanacak büyüklük', type: 'select', value: 'P', options: [['P', 'Basınç (P, atm)'], ['V', 'Hacim (V, L)'], ['n', 'Mol sayısı (n, mol)'], ['T', 'Sıcaklık (T, K)']] },
+    { name: 'P', label: 'Basınç (P)', unit: 'atm', type: 'number', value: 1, min: 0.001 },
+    { name: 'V', label: 'Hacim (V)', unit: 'L', type: 'number', value: 22.4, min: 0.001 },
+    { name: 'n', label: 'Mol sayısı (n)', unit: 'mol', type: 'number', value: 1, min: 0.001 },
+    { name: 'T', label: 'Sıcaklık (T)', unit: 'K', type: 'number', value: 273.15, min: 0.01 },
+  ], compute: v => {
+    const args = { P: v.P, V: v.V, n: v.n, T: v.T, [v.solve]: null };
+    const r = idealGas(args);
+    const units = { P: 'atm', V: 'L', n: 'mol', T: 'K' };
+    const labels = { P: 'Basınç (P)', V: 'Hacim (V)', n: 'Mol sayısı (n)', T: 'Sıcaklık (T)' };
+    return [[labels[r.target], `${turkishNum(r.value)} ${units[r.target]}`], ['R sabiti', '0,08206 L·atm/(mol·K)']];
+  } },
+  { key: 'verim', title: 'Tepkime yüzde verimi', fields: [
+    { name: 'actual', label: 'Gerçek (elde edilen) verim', unit: 'g', type: 'number', value: 17.6, min: 0 },
+    { name: 'theoretical', label: 'Kuramsal (teorik) verim', unit: 'g', type: 'number', value: 20, min: 0.001 },
+  ], compute: v => [['Yüzde verim', `%${turkishNum(percentYield(v.actual, v.theoretical))}`]] },
 ];
 
 function setupChemCalcs() {
@@ -4586,10 +4621,10 @@ async function pageFizik() {
 
 async function pageKimya() {
   return {
-    html: `${head('Kimya laboratuvarı', 'Periyodik tablodan elementleri çalışma alanına alın, birleştirin ve oluşan bileşiği görün.', '')}
-      ${panel('Periyodik tablo ve birleşme', 'Bir elemente tıklayın ya da sürükleyin. İki parçayı birbirine yaklaştırıp bırakın.', chemGameHtml())}
-      ${panel('Asit-baz titrasyonu', 'Güçlü asit (HCl) çözeltisine güçlü baz (NaOH) eklerken pH değişimini izleyin.', labChemHtml())}
-      ${panel('Çözelti hesapları', 'Molar kütle, kütle-mol dönüşümü, molarite, seyreltme ve pH hesaplarını yapın.', labCalcGrid(CHEM_CALCS, 'kimya-hesap'))}`,
+    html: `${head('Kimya laboratuvarı', 'Periyodik tabloyu filtreleyin, elektron dizilimlerini inceleyin, bileşik sentezleyin ve titrasyon pH değişimini gözleyin.', '<a class="btn primary sm" href="#/kimya3d">3B Sanal Laboratuvara Geç →</a>')}
+      ${panel('Periyodik tablo ve bileşik sentezi', 'Elementleri kategorilere göre süzün, atom yapısını inceleyin ya da çalışma alanında birleştirin.', chemGameHtml())}
+      ${panel('Asit-baz titrasyonu', 'Farklı indikatörlerle güçlü asit (HCl) ve baz (NaOH) titrasyonunda renk ve pH değişimini izleyin.', labChemHtml())}
+      ${panel('Çözelti, gaz ve stokiyometri hesapları', 'Molar kütle, mol, molarite, seyreltme, pH, ideal gaz yasası ve yüzde verim hesaplarını yapın.', labCalcGrid(CHEM_CALCS, 'kimya-hesap'))}`,
     after: () => {
       setupLabs();
       setupChemGame();
@@ -4884,8 +4919,20 @@ function chem3dHtml() {
               <div class="lab-stat"><span>Ocak</span><strong id="chem3d-flame-2">Kapalı</strong></div>
             </div>
             <p class="chem3d-info" id="chem3d-info"></p>
+            <div class="c3d-rxn-card" id="chem3d-rxn-box">
+              <div class="c3d-rxn-head">
+                <strong id="chem3d-rxn-name">Henüz örnek yok</strong>
+                <span class="c3d-rxn-type" id="chem3d-rxn-type">—</span>
+              </div>
+              <div class="c3d-rxn-eq" id="chem3d-rxn-eq">—</div>
+              <div class="c3d-rxn-sub" id="chem3d-rxn-sub">Tüpteki tepkime denklemi ve alev emisyonu burada görünür.</div>
+            </div>
+            <div class="c3d-spec-card">
+              <div class="c3d-spec-head"><span>UV-Vis Spektrum</span><b id="chem3d-spec-peak">λ — nm</b></div>
+              <canvas id="chem3d-spec-canvas" width="280" height="92" aria-label="UV-Vis absorbans spektrumu"></canvas>
+            </div>
             <h4 class="c3d-sub">Rehberli deney</h4>
-            <label class="field"><span>Kılavuz seçin</span><select id="chem3d-guide"><option value="">Kılavuz kapalı</option><option value="notr">Asit–baz nötrleşmesi</option><option value="kaynama">Suyun kaynaması</option><option value="metal">Metal ile asit</option><option value="titrasyon">Titrasyon (dönüm noktası)</option><option value="karbonat">Kireç taşı ile asit</option><option value="bakir">Çinko ile bakır sülfat</option><option value="magnezyum">Magnezyum yanması</option><option value="yag">Yağ ve su</option><option value="cokme_sari">Gümüş iyodür çökelmesi (AgI)</option><option value="kan_kirmizi">Demir-tiyosiyanat kompleksi</option><option value="bakir_kompleks">Bakır-amonyak renk değişimi</option><option value="sirke_soda">Sirke ve sodyum bikarbonat</option></select></label>
+            <label class="field"><span>Kılavuz seçin</span><select id="chem3d-guide"><option value="">Kılavuz kapalı</option><option value="notr">Asit–baz nötrleşmesi</option><option value="kaynama">Suyun kaynaması</option><option value="metal">Metal ile asit</option><option value="titrasyon">Titrasyon (dönüm noktası)</option><option value="karbonat">Kireç taşı ile asit</option><option value="bakir">Çinko ile bakır sülfat</option><option value="magnezyum">Magnezyum yanması</option><option value="yag">Yağ ve su</option><option value="cokme_sari">Gümüş iyodür çökelmesi (AgI)</option><option value="kan_kirmizi">Demir-tiyosiyanat kompleksi</option><option value="bakir_kompleks">Bakır-amonyak renk değişimi</option><option value="sirke_soda">Sirke ve sodyum bikarbonat</option><option value="alev_deneyi">Alev rengi deneyi (emisyon)</option><option value="fil_disi">Katalitik O₂ çıkışı (Fil dişi)</option></select></label>
             <p class="chem3d-guide-title" id="chem3d-guide-title"></p>
             <ol class="chem3d-checklist" id="chem3d-checklist"></ol>
             <h4 class="c3d-sub">Deney günlüğü</h4>
@@ -4951,6 +4998,17 @@ function setChem3dStatus(s) {
     text('chem3d-m-distiller', m.distRunning ? `${m.distTemp}°C` : 'Hazır');
     text('chem3d-m-extractor', m.extractorOn ? 'Açık' : 'Kapalı');
   }
+  if (s.rxnSummary) {
+    const rx = s.rxnSummary;
+    text('chem3d-rxn-name', rx.name || 'Karışım / Gözlem');
+    text('chem3d-rxn-type', rx.enthalpy || '—');
+    text('chem3d-rxn-eq', rx.eq || '—');
+    const subParts = [];
+    if (rx.products?.length) subParts.push(`Ürünler: ${rx.products.join(', ')}`);
+    if (rx.flame) subParts.push(`Alev testi: ${rx.flame.element} · ${rx.flame.label}`);
+    text('chem3d-rxn-sub', subParts.join(' · ') || 'Tüpteki tepkime denklemi ve alev emisyonu burada görünür.');
+  }
+  drawChem3dSpectrum(s.spectrum || null);
   const pill = document.querySelector('.c3d-pill--flame');
   if (pill) pill.classList.toggle('on', Boolean(s.burnerOn));
   if (s.message && s.message !== chem3dLastMessage) {
@@ -5592,21 +5650,65 @@ ACTIONS['sort-prev'] = () => {
 };
 
 // ---------- Kimya oyunu: periyodik tablo ve birleşme ----------
+const CHEM_PRESETS = [
+  { formula: 'H2O', label: 'Su' },
+  { formula: 'NaCl', label: 'Sofra tuzu' },
+  { formula: 'CO2', label: 'Karbondioksit' },
+  { formula: 'NH3', label: 'Amonyak' },
+  { formula: 'H2SO4', label: 'Sülfürik asit' },
+  { formula: 'CaCO3', label: 'Kireç taşı' },
+  { formula: 'C6H12O6', label: 'Glikoz' },
+];
+
 function chemGameHtml() {
-  const cells = ELEMENTS.map(([symbol, name, number, group, period]) => (
-    `<button type="button" class="el-cell" data-el="${symbol}" data-group="${group}" data-period="${period}" ><b>${symbol}</b><small>${number}</small><span class="sr-only"> ${esc(name)}</span></button>`
-  )).join('');
+  const cells = ELEMENTS.map(([symbol, name, number, group, period]) => {
+    const cat = elementCategory(symbol);
+    return `<button type="button" class="el-cell" data-el="${symbol}" data-cat="${cat}" data-num="${number}" data-name="${esc(name)}" data-group="${group}" data-period="${period}" title="${esc(name)} (${symbol}, Z=${number})"><b>${symbol}</b><small>${number}</small><span class="sr-only"> ${esc(name)}</span></button>`;
+  }).join('');
+  const presets = CHEM_PRESETS.map(p => `<button class="btn ghost sm" type="button" data-preset="${esc(p.formula)}">${esc(p.formula)} · ${esc(p.label)}</button>`).join('');
+  const initialEl = elementDetails('C');
+  const initialShells = initialEl ? initialEl.shells.join(' · ') : '2 · 4';
   return `<div class="chem-game">
+    <div class="chem-toolbar">
+      <div class="chem-filters" role="group" aria-label="Element kategorileri">
+        <button class="chem-filter active" type="button" data-cat-filter="all">Tümü</button>
+        <button class="chem-filter" type="button" data-cat-filter="a,e">Alkali &amp; Toprak</button>
+        <button class="chem-filter" type="button" data-cat-filter="t,p,m">Geçiş &amp; Metal</button>
+        <button class="chem-filter" type="button" data-cat-filter="n">Ametaller</button>
+        <button class="chem-filter" type="button" data-cat-filter="h,g">Halojen &amp; Soygaz</button>
+        <button class="chem-filter" type="button" data-cat-filter="l,c">f-Blok</button>
+      </div>
+      <input type="search" class="chem-el-search" data-el-search placeholder="Element ara (H, Demir, 26)…" aria-label="Element ara" autocomplete="off">
+    </div>
     <div class="chem-table-wrap"><div class="chem-table" data-table>${cells}</div></div>
+    <div class="chem-inspector" data-el-inspector>
+      <div class="chem-ins-sym" data-ins-sym>${esc(initialEl?.symbol || 'C')}</div>
+      <div class="chem-ins-main">
+        <div class="chem-ins-top">
+          <strong data-ins-name>${esc(initialEl?.name || 'Karbon')}</strong>
+          <span class="chem-ins-cat" data-ins-cat>${esc(initialEl?.categoryLabel || 'Ametal')}</span>
+        </div>
+        <div class="chem-ins-metrics">
+          <span>Atom no: <b data-ins-z>${initialEl?.z || 6}</b></span>
+          <span>Kütle: <b data-ins-mass>${initialEl?.mass ? `${String(initialEl.mass).replace('.', ',')} g/mol` : '—'}</b></span>
+          <span>Grup/Periyot: <b data-ins-gp>${initialEl ? `${initialEl.group} / ${initialEl.period}` : '14 / 2'}</b></span>
+          <span>Katmanlar: <b data-ins-shells>${esc(initialShells)}</b></span>
+        </div>
+      </div>
+      <button class="btn ghost sm" type="button" data-el-quick-add="C">+ Alana ekle</button>
+    </div>
     <div class="chem-main">
       <div class="chem-stage" data-stage>
-        <p class="chem-empty" data-empty>Tablodan bir element seçin.</p>
+        <p class="chem-empty" data-empty>Tablodan bir element seçin veya hızlı bir bileşik şablonu yükleyin.</p>
         <div class="chem-trash" data-trash>Silmek için buraya bırakın</div>
       </div>
       <form class="chem-add" data-chem-add>
         <input name="formula" maxlength="60" placeholder="Formül yazın: H2O, C6H12O6, H2SO4" aria-label="Formül">
         <button class="btn ghost sm" type="submit">Atomları ekle</button>
       </form>
+      <div class="chem-presets" role="group" aria-label="Hızlı bileşik şablonları">
+        <span class="chem-presets-lbl">Hızlı sentez:</span>${presets}
+      </div>
       <div class="chem-bar">
         <span class="chem-hint" data-chem-hint>Parçaları birbirine yaklaştırıp bırakın. Uygun olanlar birleşir.</span>
         <div class="chem-actions">
@@ -5637,10 +5739,55 @@ function setupChemGame() {
   const known = document.querySelector('[data-known]');
   const trash = stage.querySelector('[data-trash]');
   const empty = stage.querySelector('[data-empty]');
+  const inspector = document.querySelector('[data-el-inspector]');
   const items = new Map();
   const found = new Map();
   let nextId = 1;
   let drag = null;
+  let activeCat = 'all';
+
+  const updateInspector = symbol => {
+    const info = elementDetails(symbol);
+    if (!info || !inspector) return;
+    inspector.querySelector('[data-ins-sym]').textContent = info.symbol;
+    inspector.querySelector('[data-ins-sym]').style.setProperty('--el-accent', info.categoryColor);
+    inspector.querySelector('[data-ins-name]').textContent = info.name;
+    inspector.querySelector('[data-ins-cat]').textContent = info.categoryLabel;
+    inspector.querySelector('[data-ins-z]').textContent = String(info.z);
+    inspector.querySelector('[data-ins-mass]').textContent = info.mass ? `${String(info.mass).replace('.', ',')} g/mol` : '—';
+    inspector.querySelector('[data-ins-gp]').textContent = `${info.group} / ${info.period}`;
+    inspector.querySelector('[data-ins-shells]').textContent = info.shells.join(' · ');
+    const quickBtn = inspector.querySelector('[data-el-quick-add]');
+    if (quickBtn) quickBtn.dataset.elQuickAdd = info.symbol;
+    table.querySelectorAll('.el-cell').forEach(c => c.classList.toggle('is-selected', c.dataset.el === info.symbol));
+  };
+
+  const applyElementFilter = () => {
+    const q = (document.querySelector('[data-el-search]')?.value || '').trim().toLocaleLowerCase('tr');
+    const allowed = activeCat === 'all' ? null : new Set(activeCat.split(','));
+    table.querySelectorAll('.el-cell').forEach(cell => {
+      const catOk = !allowed || allowed.has(cell.dataset.cat);
+      const qOk = !q || cell.dataset.el.toLowerCase().includes(q) || cell.dataset.num === q || (cell.dataset.name || '').toLocaleLowerCase('tr').includes(q);
+      const match = catOk && qOk;
+      cell.classList.toggle('is-dim', !match);
+      cell.classList.toggle('is-match', Boolean(q || allowed) && match);
+    });
+  };
+  document.querySelectorAll('[data-cat-filter]').forEach(btn => btn.addEventListener('click', () => {
+    activeCat = btn.dataset.catFilter;
+    document.querySelectorAll('[data-cat-filter]').forEach(b => b.classList.toggle('active', b === btn));
+    applyElementFilter();
+  }));
+  document.querySelector('[data-el-search]')?.addEventListener('input', applyElementFilter);
+  inspector?.querySelector('[data-el-quick-add]')?.addEventListener('click', btnEv => {
+    const sym = btnEv.currentTarget.dataset.elQuickAdd;
+    const row = ELEMENTS.find(e => e[0] === sym);
+    if (!row) return;
+    const rect = stage.getBoundingClientRect();
+    addItem(atomComp(sym), sym, row[1], 'atom', rect.width / 2 - 40, rect.height / 2 - 30);
+    setHint(`${row[1]} eklendi. Başka bir parçayla birleştirin.`);
+  });
+  updateInspector('C');
 
   const setHint = text => { hint.textContent = text; };
   const refreshEmpty = () => { empty.hidden = items.size > 0; };
@@ -5740,12 +5887,15 @@ function setupChemGame() {
 
   const renderKnown = () => {
     if (!found.size) return;
-    known.innerHTML = [...found.values()].map(_p => `<li><i class="chem-ico" aria-hidden="true"></i><b></b><span></span></li>`).join('');
+    known.innerHTML = [...found.values()].map(_p => `<li><i class="chem-ico" aria-hidden="true"></i><b></b><span></span><small class="muted"></small></li>`).join('');
     [...found.values()].forEach((p, i) => {
       const li = known.children[i];
       li.querySelector('i').textContent = iconFor(p.name, null);
       li.querySelector('b').textContent = p.formula;
       li.querySelector('span').textContent = p.name;
+      let mmText = '';
+      try { mmText = `${turkishNum(molarMass(p.formula))} g/mol`; } catch {}
+      li.querySelector('small').textContent = mmText;
     });
   };
 
@@ -5757,6 +5907,7 @@ function setupChemGame() {
     const rect = stage.getBoundingClientRect();
     const symbol = cell.dataset.el;
     const name = ELEMENTS.find(e => e[0] === symbol)[1];
+    updateInspector(symbol);
     addItem(atomComp(symbol), symbol, name, 'atom', rect.width / 2 - 40, rect.height / 2 - 30);
     setHint(`${name} eklendi. Parçayı seçip ok tuşlarıyla taşıyın, Enter ile birleştirin.`);
   });
@@ -5794,6 +5945,7 @@ function setupChemGame() {
     const y = Math.max(8, Math.min(rect.height - 90, rect.height / 2 - 30 + (Math.random() * 60 - 30)));
     const symbol = cell.dataset.el;
     const name = ELEMENTS.find(e => e[0] === symbol)[1];
+    updateInspector(symbol);
     const item = addItem(atomComp(symbol), symbol, name, 'atom', x, y);
     setHint(`${name} eklendi. Başka bir parçayla birleştirmeyi deneyin.`);
     startDrag(item, event);
@@ -6001,7 +6153,81 @@ function setupChemGame() {
       setHint(error.message);
     }
   });
+  document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('click', () => {
+    try {
+      addFormula(btn.dataset.preset);
+    } catch (error) {
+      setHint(error.message);
+    }
+  }));
   refreshEmpty();
+}
+
+// 3B UV-Vis Spektrum Grafiği (Durum sekmesi)
+function drawChem3dSpectrum(spec) {
+  const canvas = document.getElementById('chem3d-spec-canvas');
+  const peakEl = document.getElementById('chem3d-spec-peak');
+  if (peakEl) peakEl.textContent = spec?.peak || 'λ — nm';
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const dark = document.documentElement.dataset.theme === 'dark';
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = dark ? '#111a16' : '#f4f8f6';
+  ctx.fillRect(0, 0, w, h);
+
+  // Dalga boyu ekseni: 200 nm – 850 nm
+  const L = 12, R = 10, T = 10, B = 20;
+  const mapX = nm => L + ((nm - 200) / 650) * (w - L - R);
+  const base = h - B;
+  // Görünür bölge gökkuşağı şeridi (380 - 740 nm)
+  const visBands = [
+    [380, 440, 'rgba(139,92,246,0.14)'], [440, 490, 'rgba(59,130,246,0.14)'],
+    [490, 560, 'rgba(34,197,94,0.14)'], [560, 600, 'rgba(234,179,8,0.14)'],
+    [600, 650, 'rgba(249,115,22,0.14)'], [650, 740, 'rgba(239,68,68,0.14)'],
+  ];
+  for (const [a, b, fill] of visBands) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(mapX(a), T, mapX(b) - mapX(a), base - T);
+  }
+  ctx.strokeStyle = dark ? '#2d4037' : '#d5e2dc';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(L, base); ctx.lineTo(w - R, base); ctx.stroke();
+
+  ctx.fillStyle = dark ? '#8ba599' : '#587266';
+  ctx.font = '10px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (const nm of [250, 400, 550, 700, 820]) {
+    ctx.fillText(`${nm}`, mapX(nm), h - 5);
+  }
+
+  const peakNm = spec?.peakNm || 0;
+  const absVal = spec?.absVal || 0;
+  if (peakNm > 0 && absVal > 0) {
+    const col = spec.color ? `#${(spec.color >>> 0).toString(16).padStart(6, '0')}` : '#1b6b50';
+    const sigma = 42;
+    ctx.beginPath();
+    for (let nm = 200; nm <= 850; nm += 4) {
+      const yNorm = Math.min(1, (absVal / 1.8) * Math.exp(-((nm - peakNm) ** 2) / (2 * sigma * sigma)) + 0.04);
+      const x = mapX(nm);
+      const y = base - yNorm * (base - T - 4);
+      if (nm === 200) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    const px = mapX(peakNm);
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = col;
+    ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, base); ctx.stroke();
+    ctx.setLineDash([]);
+  } else {
+    ctx.fillStyle = dark ? '#7e968b' : '#6c8277';
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Tüpü spektrofotometrede tarayın', w / 2, (T + base) / 2);
+  }
 }
 
 // Ortak grafik çerçevesi: ızgara, eksen etiketleri ve gradyan dolgu.
@@ -6010,34 +6236,35 @@ function plotFrame(ctx, w, h, o) {
   const L = 52, R = 18, T = 16, B = 40;
   const X = v => L + ((v - o.xMin) / (o.xMax - o.xMin || 1)) * (w - L - R);
   const Y = v => h - B - ((v - o.yMin) / (o.yMax - o.yMin || 1)) * (h - T - B);
-  ctx.fillStyle = '#fbfdfc';
+  const dark = document.documentElement.dataset.theme === 'dark';
+  ctx.fillStyle = dark ? '#141d19' : '#fbfdfc';
   ctx.fillRect(0, 0, w, h);
   ctx.font = '11px system-ui, sans-serif';
   ctx.lineWidth = 1;
   for (let i = 0; i <= o.yTicks; i += 1) {
     const v = o.yMin + ((o.yMax - o.yMin) * i) / o.yTicks;
     const y = Y(v);
-    ctx.strokeStyle = '#e3ece7';
+    ctx.strokeStyle = dark ? '#24352d' : '#e3ece7';
     ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke();
-    ctx.fillStyle = '#6b7f76';
+    ctx.fillStyle = dark ? '#9ab2a6' : '#6b7f76';
     ctx.textAlign = 'right';
     ctx.fillText(fmtTick(v), L - 6, y + 4);
   }
   for (let i = 0; i <= o.xTicks; i += 1) {
     const v = o.xMin + ((o.xMax - o.xMin) * i) / o.xTicks;
     const x = X(v);
-    ctx.strokeStyle = '#eef4f1';
+    ctx.strokeStyle = dark ? '#1e2c26' : '#eef4f1';
     ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, h - B); ctx.stroke();
-    ctx.fillStyle = '#6b7f76';
+    ctx.fillStyle = dark ? '#9ab2a6' : '#6b7f76';
     ctx.textAlign = 'center';
     ctx.fillText(fmtTick(v), x, h - B + 15);
   }
-  ctx.strokeStyle = '#7d958b';
+  ctx.strokeStyle = dark ? '#4d665b' : '#7d958b';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(L, T); ctx.lineTo(L, h - B); ctx.lineTo(w - R, h - B);
   ctx.stroke();
-  ctx.fillStyle = '#4f6a60';
+  ctx.fillStyle = dark ? '#b8cec3' : '#4f6a60';
   ctx.font = '600 12px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(o.xLabel, (L + w - R) / 2, h - 6);
@@ -6105,10 +6332,14 @@ function drawSeries(canvas, pts, dot = null) {
 }
 
 // Titrasyon: eklenen baza karşı pH
-function drawTitration(canvas, series, veq, current) {
+function drawTitration(canvas, series, veq, current, indType = 'fenolftalein') {
   const { ctx, w, h } = fitCanvas(canvas);
   const maxV = Math.max(10, Math.ceil(Math.max(veq * 2, 10)));
   const f = plotFrame(ctx, w, h, { xMin: 0, xMax: maxV, yMin: 0, yMax: 14, xTicks: 5, yTicks: 7, xLabel: 'Eklenen baz (mL)', yLabel: 'pH' });
+  const zones = { fenolftalein: [8.2, 10.0, 'rgba(219,39,119,0.10)'], metil_oranj: [3.1, 4.4, 'rgba(251,140,0,0.12)'], bromtimol: [6.0, 7.6, 'rgba(34,197,94,0.10)'], evrensel: [6.2, 7.8, 'rgba(34,197,94,0.10)'] };
+  const [pLow, pHigh, pBg] = zones[indType] || zones.fenolftalein;
+  ctx.fillStyle = pBg;
+  ctx.fillRect(f.L, f.Y(pHigh), w - f.L - f.R, f.Y(pLow) - f.Y(pHigh));
   ctx.setLineDash([5, 5]);
   ctx.strokeStyle = '#e8590c';
   ctx.lineWidth = 1.4;
@@ -6178,6 +6409,7 @@ function setupLabs() {
     const va = Number(kimyaBox.querySelector('[data-in=va]').value);
     const cb = Number(kimyaBox.querySelector('[data-in=cb]').value);
     const vb = Number(kimyaBox.querySelector('[data-in=vb]').value);
+    const ind = kimyaBox.querySelector('[data-in=ind]')?.value || 'fenolftalein';
     kimyaBox.querySelector('[data-out=va]').textContent = va;
     kimyaBox.querySelector('[data-out=vb]').textContent = vb;
     const veq = equivalenceVolume(ca, va, cb);
@@ -6189,9 +6421,35 @@ function setupLabs() {
     kimyaBox.querySelector('[data-res=ph]').textContent = pH.toFixed(2);
     kimyaBox.querySelector('[data-res=veq]').textContent = veq.toFixed(1);
     kimyaBox.querySelector('[data-res=state]').textContent = state;
+    const indState = indicatorColor(pH, ind);
+    const swatch = kimyaBox.querySelector('[data-res=swatch]');
+    const indLbl = kimyaBox.querySelector('[data-res=indlabel]');
+    const indRng = kimyaBox.querySelector('[data-res=indrange]');
+    if (swatch) swatch.style.setProperty('--liq-color', indState.color);
+    if (indLbl) indLbl.textContent = indState.label;
+    if (indRng) indRng.textContent = `Geçiş: ${indState.range}`;
     const maxV = Math.max(10, veq * 2);
-    drawTitration(document.querySelector('[data-canvas=kimya]'), titrationSeries(ca, va, cb, maxV, 0.5), veq, { v: vb, pH });
+    drawTitration(document.querySelector('[data-canvas=kimya]'), titrationSeries(ca, va, cb, maxV, 0.5), veq, { v: vb, pH }, ind);
   };
+  if (kimyaBox) {
+    const vbIn = kimyaBox.querySelector('[data-in=vb]');
+    kimyaBox.querySelectorAll('[data-vb-step]').forEach(btn => btn.addEventListener('click', () => {
+      if (!vbIn) return;
+      vbIn.value = String(Math.min(Number(vbIn.max || 60), Number(vbIn.value) + Number(btn.dataset.vbStep)));
+      updateChem();
+    }));
+    kimyaBox.querySelector('[data-vb-eq]')?.addEventListener('click', () => {
+      const ca = Number(kimyaBox.querySelector('[data-in=ca]').value);
+      const va = Number(kimyaBox.querySelector('[data-in=va]').value);
+      const cb = Number(kimyaBox.querySelector('[data-in=cb]').value);
+      if (vbIn) vbIn.value = String(Math.min(Number(vbIn.max || 60), equivalenceVolume(ca, va, cb)));
+      updateChem();
+    });
+    kimyaBox.querySelector('[data-vb-reset]')?.addEventListener('click', () => {
+      if (vbIn) vbIn.value = '0';
+      updateChem();
+    });
+  }
 
   if (fizikBox) {
     fizikBox.addEventListener('input', updatePhysics);
