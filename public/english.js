@@ -354,7 +354,7 @@ function languageStageHtml(p, { isStaffOrParent = false } = {}) {
 function studentTabsHtml() {
   return `<div class="seg en-tabs" role="tablist" aria-label="Dil çalışma modu">
     <button class="seg-btn ${S.tab === 'topics' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'topics'}" data-en="tab" data-tab="topics">Üniteler ve Alıştırmalar</button>
-    <button class="seg-btn ${S.tab === 'talk' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'talk'}" data-en="tab" data-tab="talk">🎙️ Sesli AI Konuşma</button>
+    <button class="seg-btn ${S.tab === 'talk' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'talk'}" data-en="tab" data-tab="talk">Sesli AI Konuşma</button>
   </div>`;
 }
 
@@ -400,7 +400,7 @@ function staffTabsHtml() {
   return `<div class="seg en-tabs" role="tablist" aria-label="Dil görünümü">
     <button class="seg-btn ${S.tab === 'progress' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'progress'}" data-en="tab" data-tab="progress">Öğrenci ilerlemesi</button>
     <button class="seg-btn ${S.tab === 'topics' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'topics'}" data-en="tab" data-tab="topics">Diller ve konular</button>
-    <button class="seg-btn ${S.tab === 'talk' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'talk'}" data-en="tab" data-tab="talk">🎙️ Sesli AI Konuşma</button>
+    <button class="seg-btn ${S.tab === 'talk' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'talk'}" data-en="tab" data-tab="talk">Sesli AI Konuşma</button>
   </div>`;
 }
 
@@ -460,7 +460,7 @@ function parentProgressHtml() {
   const tabs = `<div class="seg en-tabs" role="tablist" aria-label="Veli dil görünümü">
     <button class="seg-btn ${S.tab === 'progress' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'progress'}" data-en="tab" data-tab="progress">Çocuklarımın ilerlemesi</button>
     <button class="seg-btn ${S.tab === 'topics' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'topics'}" data-en="tab" data-tab="topics">Diller ve konular</button>
-    <button class="seg-btn ${S.tab === 'talk' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'talk'}" data-en="tab" data-tab="talk">🎙️ Sesli AI Konuşma</button>
+    <button class="seg-btn ${S.tab === 'talk' ? 'on' : ''}" type="button" role="tab" aria-selected="${S.tab === 'talk'}" data-en="tab" data-tab="talk">Sesli AI Konuşma</button>
   </div>`;
 
   if (!children.length) {
@@ -516,7 +516,7 @@ function topicBrowserHtml(p) {
   const tabs = isStaff ? staffTabsHtml() : `<div class="seg en-tabs" role="tablist" aria-label="Veli dil görünümü">
     <button class="seg-btn" type="button" role="tab" aria-selected="false" data-en="tab" data-tab="progress">Çocuklarımın ilerlemesi</button>
     <button class="seg-btn on" type="button" role="tab" aria-selected="true" data-en="tab" data-tab="topics">Diller ve konular</button>
-    <button class="seg-btn" type="button" role="tab" aria-selected="false" data-en="tab" data-tab="talk">🎙️ Sesli AI Konuşma</button>
+    <button class="seg-btn" type="button" role="tab" aria-selected="false" data-en="tab" data-tab="talk">Sesli AI Konuşma</button>
   </div>`;
   return `${tabs}${languageSwitcherHtml(p)}${languageStageHtml(p, { isStaffOrParent: true })}`;
 }
@@ -956,7 +956,7 @@ export async function pageEnglish(params = {}) {
       paint(S.tab === 'talk' ? `${`<div class="seg en-tabs" role="tablist" aria-label="Veli dil görünümü">
         <button class="seg-btn" type="button" role="tab" aria-selected="false" data-en="tab" data-tab="progress">Çocuklarımın ilerlemesi</button>
         <button class="seg-btn" type="button" role="tab" aria-selected="false" data-en="tab" data-tab="topics">Diller ve konular</button>
-        <button class="seg-btn on" type="button" role="tab" aria-selected="true" data-en="tab" data-tab="talk">🎙️ Sesli AI Konuşma</button>
+        <button class="seg-btn on" type="button" role="tab" aria-selected="true" data-en="tab" data-tab="talk">Sesli AI Konuşma</button>
       </div>`}${languageSwitcherHtml(p)}${talkStudioHtml()}` : S.tab === 'topics' ? topicBrowserHtml(p) : parentProgressHtml());
     } else {
       paint(S.tab === 'talk' ? `${staffTabsHtml()}${languageSwitcherHtml(p)}${talkStudioHtml()}` : S.tab === 'topics' ? topicBrowserHtml(p) : staffProgressHtml());

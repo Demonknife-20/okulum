@@ -4710,4 +4710,207 @@ a.stat-link .stat-value{color:var(--brand)!important}
   .public-nav>a:not(.btn)::after,.lab-hub-card{transition:none!important}
 }
 
+/* ==========================================================================
+   İKİNCİ DALGA ARAYÜZ İYİLEŞTİRMESİ
+   - Pinned sidebar footer & kaydırılabilir nav
+   - Üst çubuk Hızlı Git (Ctrl+K) komut paleti
+   - Nasıl başlanır adımları, giriş kartları, okul vitrini, Dil Lab 5x2 ızgara
+   - Form tek odaklı halka & alt bilgi bağlantıları
+   ========================================================================== */
+
+/* Yapışkan sol kenar çubuğu alt bilgisi: Elif Yılmaz / Hesabım / Çıkış asla kırpılmaz */
+@media (min-width:901px){
+  .sidebar{
+    height:100vh!important;
+    height:100dvh!important;
+    overflow:hidden!important;
+    display:flex!important;
+    flex-direction:column!important;
+  }
+  .sidebar .nav{
+    flex:1 1 auto!important;
+    min-height:0!important;
+    overflow-y:auto!important;
+    align-content:start!important;
+    padding-right:4px;
+  }
+  .sidebar-foot{
+    flex:0 0 auto!important;
+    margin-top:auto!important;
+    padding-top:12px!important;
+    background:var(--surface)!important;
+  }
+}
+
+/* Üst çubuk Hızlı Git (Ctrl+K) düğmesi & Komut Paleti */
+.quick-jump-btn{
+  display:inline-flex;align-items:center;gap:10px;
+  height:38px;padding:0 10px 0 13px;
+  border:1px solid var(--line);border-radius:10px;
+  background:var(--surface-2);color:var(--ink-2);
+  font:600 13px/1 var(--f-body);cursor:pointer;white-space:nowrap;
+  transition:border-color .16s ease,background-color .16s ease,color .16s ease;
+}
+.quick-jump-btn:hover{
+  border-color:color-mix(in srgb,var(--brand) 38%,var(--line-2));
+  background:var(--surface);color:var(--ink);
+}
+.quick-jump-btn kbd{
+  padding:3px 6px;border-radius:5px;border:1px solid var(--line-2);
+  background:var(--surface);color:var(--muted);
+  font:600 11px/1 var(--f-mono);
+}
+@media (max-width:520px){
+  .quick-jump-btn kbd{display:none}
+  .quick-jump-btn{padding:0 10px;height:36px}
+}
+.qj-shell{display:grid;gap:12px}
+.qj-list{display:grid;gap:4px;max-height:min(54vh,360px);overflow-y:auto;padding-right:2px}
+.qj-item{
+  display:flex;align-items:center;gap:12px;
+  padding:10px 12px;border-radius:10px;border:1px solid transparent;
+  color:var(--ink);text-decoration:none;
+  transition:background-color .14s ease,border-color .14s ease;
+}
+.qj-item:hover,.qj-item:focus-visible{
+  background:var(--surface-2);border-color:var(--line);
+  text-decoration:none;color:var(--ink);outline:none;
+}
+.qj-item[hidden]{display:none!important}
+.qj-ico{
+  width:32px;height:32px;display:grid;place-items:center;flex:0 0 auto;
+  border-radius:8px;background:var(--brand-soft);color:var(--brand);
+}
+.qj-ico .ico{width:16px;height:16px}
+.qj-text{flex:1;min-width:0;display:grid;gap:2px}
+.qj-text strong{font-size:14px;font-weight:650}
+.qj-text small{font-size:12px;color:var(--muted)}
+.qj-go{color:var(--muted);font-size:14px}
+.qj-empty{text-align:center;padding:18px 0;margin:0}
+
+/* Yapılandırılmış genel alt bilgi (footer) */
+.public-foot{
+  display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;
+  max-width:1280px;margin:0 auto;
+  padding:22px clamp(18px,4vw,56px) 34px!important;
+  border-top:1px solid var(--line);
+  color:var(--muted);font-size:13.5px;
+}
+.public-foot-links{display:flex;flex-wrap:wrap;gap:18px}
+.public-foot-links a{color:var(--ink-2);font-weight:600;text-decoration:none}
+.public-foot-links a:hover{color:var(--brand);text-decoration:underline}
+
+/* Nasıl başlanır? (.step-list): yatay sıkışma ve bitişik yazı hatası düzeltmesi */
+.step-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+.step-list li{
+  display:block!important;
+  position:relative;
+  min-height:0!important;
+  padding:18px 20px 18px 66px!important;
+  border-radius:var(--r-lg)!important;
+  background:var(--surface-2)!important;
+  border:1px solid var(--line)!important;
+  line-height:1.58!important;
+  color:var(--muted);
+  font-size:14.5px;
+}
+.step-list li:hover{transform:translateY(-2px)!important;border-color:color-mix(in srgb,var(--brand) 32%,var(--line))!important}
+.step-list li strong{
+  display:block;
+  margin-bottom:4px;
+  color:var(--ink);
+  font:700 15.5px/1.3 var(--f-body);
+}
+.step-list li::before{
+  top:18px!important;left:18px!important;transform:none!important;
+  width:34px!important;height:34px!important;border-radius:10px!important;
+  background:var(--brand-soft)!important;color:var(--brand)!important;
+  font:700 14px/1 var(--f-mono)!important;
+}
+@media (max-width:760px){
+  .step-list{grid-template-columns:1fr!important}
+  .step-list li{padding:16px 16px 16px 60px!important}
+  .step-list li::before{top:16px!important;left:14px!important}
+}
+
+/* Form odak halkası (tek net halka; sarı/yeşil çift çerçeve yok) */
+input:focus,select:focus,textarea:focus,
+input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:none!important;
+  border-color:var(--brand)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 16%,transparent)!important;
+}
+.auth-page{align-items:start!important;gap:24px!important}
+.auth-box{background:var(--surface)!important;border:1px solid var(--line)!important;box-shadow:var(--sh-1)!important;border-radius:var(--r-xl)!important}
+.auth-aside{
+  background:var(--surface)!important;border:1px solid var(--line)!important;
+  box-shadow:var(--sh-1)!important;border-radius:var(--r-xl)!important;overflow:hidden;
+}
+.auth-aside::after{content:none!important;display:none!important}
+.auth-aside li{padding-left:22px!important;color:var(--ink-2)}
+.auth-aside li::before{
+  left:0!important;top:10px!important;width:12px!important;height:2px!important;
+  border-radius:2px!important;background:var(--brand)!important;background-image:none!important;
+}
+.link-btn{
+  background:none;border:0;padding:4px 0;color:var(--brand);
+  font:600 13.5px/1.3 var(--f-body);cursor:pointer;text-decoration:none;
+}
+.link-btn:hover{text-decoration:underline}
+
+/* Okul vitrini (#/okullar): taşan sayaç ve hizasız CTA düzeltmesi */
+.school-search-shell{
+  grid-template-columns:minmax(0,1fr) auto auto!important;
+  gap:8px!important;
+  padding:6px 6px 6px 14px!important;
+  border:1px solid var(--line-2)!important;
+  border-radius:14px!important;
+  max-width:700px!important;
+}
+.school-search-shell input[type=search],
+.school-search-shell input[type=search]:focus{
+  border:0!important;box-shadow:none!important;outline:none!important;
+  background:transparent!important;padding-left:6px!important;
+}
+.school-search-count{
+  position:static!important;
+  padding:0 8px;
+  font:600 12.5px/1 var(--f-mono);
+  font-variant-numeric:tabular-nums;
+  color:var(--muted);white-space:nowrap;
+}
+.school-search-button{border-radius:10px!important;box-shadow:none!important;height:42px!important}
+.school-cta{
+  display:grid;justify-items:center;text-align:center!important;
+  background:var(--surface)!important;border:1px solid var(--line)!important;
+  box-shadow:var(--sh-1)!important;border-radius:var(--r-lg)!important;
+}
+.school-cta p{max-width:48ch;margin:0 0 14px!important}
+
+/* Dil Laboratuvarı: dengeli 5x2 popüler dil ızgarası & başlık uyumu */
+.lang-section-label{
+  text-transform:none!important;
+  font-size:13px!important;
+  letter-spacing:0!important;
+  font-weight:700!important;
+}
+.lang-shortcuts{
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  gap:8px!important;
+}
+.lang-chip{width:100%;border-width:1px!important;background:var(--surface-2)!important;border-radius:10px!important}
+.lang-chip.on{background:var(--brand-soft)!important;box-shadow:none!important}
+@media (max-width:1100px){
+  .lang-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media (max-width:640px){
+  .lang-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+
+/* Tablolar ve pencereler: net satır ritmi ve rakamsal hizalama */
+.table td,.table th{font-variant-numeric:tabular-nums}
+.modal{padding:24px!important;border-radius:var(--r-xl)!important}
+.modal-head{padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+
 

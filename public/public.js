@@ -177,7 +177,7 @@ const loginView = portal => {
           <p class="form-error" data-error role="alert"></p>
           <button class="btn primary block lg" type="submit">Giriş yap</button>
         </form>
-        <p class="login-links"><button class="btn ghost sm" type="button" data-action="forgot-open">Şifremi unuttum</button></p>
+        <p class="login-links"><button class="link-btn" type="button" data-action="forgot-open">Şifremi unuttum</button></p>
         <p class="small muted switch-line">${principal
           ? 'Öğretmen, öğrenci veya veliyseniz <a href="#/giris">Öğretmen / Öğrenci girişi</a>ni kullanın.'
           : 'Müdürseniz <a href="#/mudur-girisi">Müdür girişi</a>ni kullanın.'}</p>

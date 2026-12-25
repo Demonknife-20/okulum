@@ -1,6 +1,6 @@
 import { fxEnabled } from './fx.js';
 import { enterView } from './motion.js';
-import { $, $$, esc, state, api, apiUrl, icon, ROLE, initials, tone, parseHash, toast, closeModal, setBusy, paintWidths, refreshBadges, markSeen, notFoundHtml } from './core.js';
+import { $, $$, esc, state, api, apiUrl, icon, ROLE, initials, tone, parseHash, toast, openModal, closeModal, setBusy, paintWidths, refreshBadges, markSeen, notFoundHtml } from './core.js';
 import { ACTIONS, FORMS, CHANGES, INPUTS, renderView, stopTimers } from './views.js';
 import { renderPublic } from './public.js';
 import { initNotifications } from './push.js';
@@ -78,6 +78,47 @@ const closeMenu = () => { $('#sidebar').classList.remove('open'); $('#scrim').cl
 ACTIONS['open-menu'] = openMenu;
 ACTIONS['close-menu'] = closeMenu;
 ACTIONS['close-modal'] = () => closeModal();
+ACTIONS['quick-jump'] = () => {
+  if (!state.me) return;
+  const navEntries = NAV[state.me.role] || [];
+  const labEntries = LAB_CHILDREN.filter(([k]) => k !== 'labs').map(([k, l, ic]) => [k, `${l}`, ic, 'Laboratuvar']);
+  const studyEntries = STUDY_CHILDREN.map(([k, l, ic]) => [k, `Zihin haritası · ${l}`, ic, 'Çalışma']);
+  const mainEntries = navEntries.map(([k, l, ic]) => [k, l, ic, NAV_SECTION[k] || 'Sayfa']);
+  const all = [...mainEntries, ...labEntries, ...studyEntries];
+  const itemsHtml = all.map(([page, label, ic, group]) =>
+    `<a class="qj-item" href="#/${esc(page)}" data-qj-label="${esc(`${label} ${group}`.toLocaleLowerCase('tr-TR'))}">
+      <span class="qj-ico">${icon(ic)}</span>
+      <span class="qj-text"><strong>${esc(label)}</strong><small>${esc(group)}</small></span>
+      <span class="qj-go" aria-hidden="true">→</span>
+    </a>`).join('');
+  openModal('Hızlı geçiş', `
+    <div class="qj-shell">
+      <input class="qj-input" type="search" id="qjSearch" placeholder="Sayfa veya laboratuvar ara…" autocomplete="off" aria-label="Sayfa veya laboratuvar ara">
+      <div class="qj-list" id="qjList">${itemsHtml}</div>
+      <p class="muted small qj-empty" id="qjEmpty" hidden>Eşleşen sayfa bulunamadı.</p>
+    </div>`);
+  const input = document.getElementById('qjSearch');
+  const list = document.getElementById('qjList');
+  const empty = document.getElementById('qjEmpty');
+  input?.addEventListener('input', () => {
+    const q = input.value.trim().toLocaleLowerCase('tr-TR');
+    let visible = 0;
+    list?.querySelectorAll('.qj-item').forEach(a => {
+      const ok = !q || a.dataset.qjLabel.includes(q);
+      a.hidden = !ok;
+      if (ok) visible += 1;
+    });
+    if (empty) empty.hidden = visible > 0;
+  });
+  input?.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const first = list?.querySelector('.qj-item:not([hidden])');
+    if (first) { e.preventDefault(); first.click(); closeModal(); }
+  });
+  list?.addEventListener('click', e => {
+    if (e.target.closest('.qj-item')) closeModal();
+  });
+};
 
 // ---------- Kabuk: giriş yapmamış ve giriş yapmış görünümler ----------
 function showPublic() {
@@ -388,6 +429,11 @@ document.addEventListener('input', event => {
 });
 
 document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && state.me) {
+    event.preventDefault();
+    ACTIONS['quick-jump']();
+    return;
+  }
   if (event.key !== 'Escape') return;
   if (!$('#modal').hidden) closeModal();
   closeMenu();

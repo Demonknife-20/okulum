@@ -189,13 +189,22 @@ export async function refreshBadges() {
   try {
     const n = await api('/notifications');
     state.notifications = n;
-    const counts = { messages: n.messages, assignments: state.me.role === 'student' ? n.assignments + n.grades : n.submissions };
+    const toCount = v => {
+      const num = Number(v);
+      return Number.isFinite(num) && num > 0 ? Math.floor(num) : 0;
+    };
+    const counts = {
+      messages: toCount(n?.messages),
+      assignments: state.me.role === 'student'
+        ? toCount(n?.assignments) + toCount(n?.grades)
+        : toCount(n?.submissions),
+    };
     document.querySelectorAll('[data-badge]').forEach(el => {
-      const value = counts[el.dataset.badge] || 0;
-      el.textContent = value > 99 ? '99+' : String(value);
-      el.hidden = value === 0;
+      const value = toCount(counts[el.dataset.badge]);
+      el.textContent = value > 99 ? '99+' : value > 0 ? String(value) : '';
+      el.hidden = value <= 0;
     });
-    const total = (counts.messages || 0) + (counts.assignments || 0);
+    const total = counts.messages + counts.assignments;
     document.title = total ? `(${total}) Okulum` : 'Okulum';
     return n;
   } catch {
