@@ -11,6 +11,7 @@ setupInstall();
 
 // Sol menüde açılır klasör olarak gösterilen laboratuvarlar
 const LAB_CHILDREN = [
+  ['labs', 'Tüm laboratuvarlar', 'grid'],
   ['geogebra', 'Matematik Laboratuvarı', 'chart'],
   ['fizik', 'Fizik Laboratuvarı', 'chart'],
   ['kimya', 'Kimya Laboratuvarı', 'chart'],
@@ -27,10 +28,10 @@ const STUDY_CHILDREN = [
   ['zihin-tarih', 'Tarih', 'file'],
 ];
 const NAV = {
-  principal: [['overview', 'Genel bakış', 'home'], ['analiz', 'Analiz', 'chart'], ['people', 'Kişiler', 'users'], ['school', 'Okul', 'school'], ['qbank', 'Soru Bankası', 'quiz'], ['panolar', 'Panolar', 'board'], ['asistan', 'Asistan', 'spark'], ['messages', 'Mesajlar', 'chat'], ['audit', 'Denetim', 'file'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
-  teacher: [['overview', 'Genel bakış', 'home'], ['classes', 'Sınıflarım', 'grid'], ['assignments', 'Ödevler', 'file'], ['sinavlar', 'Sınavlar', 'quiz'], ['qbank', 'Soru Bankası', 'quiz'], ['canli', 'Canlı yarışma', 'bolt'], ['attendance', 'Yoklama', 'check'], ['notlar', 'Notlar', 'chart'], ['davranis', 'Davranış', 'star'], ['panolar', 'Panolar', 'board'], ['study', 'Zihin haritaları', 'file'], ['asistan', 'Asistan', 'spark'], ['messages', 'Mesajlar', 'chat'], ['people', 'Kişiler', 'users'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
-  parent: [['overview', 'Genel bakış', 'home'], ['cocuklar', 'Çocuklarım', 'user'], ['messages', 'Mesajlar', 'chat'], ['asistan', 'Asistan', 'spark'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
-  student: [['overview', 'Genel bakış', 'home'], ['assignments', 'Ödevlerim', 'file'], ['sinavlar', 'Sınavlarım', 'quiz'], ['canli', 'Canlı yarışma', 'bolt'], ['notlar', 'Notlarım', 'chart'], ['puanlarim', 'Puanlarım', 'star'], ['attendance', 'Devamım', 'check'], ['panolar', 'Panolar', 'board'], ['study', 'Zihin haritaları', 'file'], ['asistan', 'Asistan', 'spark'], ['messages', 'Mesajlar', 'chat'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['izin', 'İzin defteri', 'calendar'], ['yardim', 'Kullanım', 'help']],
+  principal: [['overview', 'Genel bakış', 'home'], ['analiz', 'Analiz', 'chart'], ['people', 'Kişiler', 'users'], ['school', 'Okul', 'school'], ['qbank', 'Soru Bankası', 'quiz'], ['audit', 'Denetim', 'file'], ['panolar', 'Panolar', 'board'], ['messages', 'Mesajlar', 'chat'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['izin', 'İzin defteri', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['asistan', 'Asistan', 'spark'], ['yardim', 'Kullanım', 'help']],
+  teacher: [['overview', 'Genel bakış', 'home'], ['classes', 'Sınıflarım', 'grid'], ['assignments', 'Ödevler', 'file'], ['sinavlar', 'Sınavlar', 'quiz'], ['qbank', 'Soru Bankası', 'quiz'], ['canli', 'Canlı yarışma', 'bolt'], ['attendance', 'Yoklama', 'check'], ['notlar', 'Notlar', 'chart'], ['davranis', 'Davranış', 'star'], ['panolar', 'Panolar', 'board'], ['messages', 'Mesajlar', 'chat'], ['people', 'Kişiler', 'users'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['izin', 'İzin defteri', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['study', 'Zihin haritaları', 'file'], ['asistan', 'Asistan', 'spark'], ['yardim', 'Kullanım', 'help']],
+  parent: [['overview', 'Genel bakış', 'home'], ['cocuklar', 'Çocuklarım', 'user'], ['messages', 'Mesajlar', 'chat'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['izin', 'İzin defteri', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['asistan', 'Asistan', 'spark'], ['yardim', 'Kullanım', 'help']],
+  student: [['overview', 'Genel bakış', 'home'], ['assignments', 'Ödevlerim', 'file'], ['sinavlar', 'Sınavlarım', 'quiz'], ['canli', 'Canlı yarışma', 'bolt'], ['notlar', 'Notlarım', 'chart'], ['puanlarim', 'Puanlarım', 'star'], ['attendance', 'Devamım', 'check'], ['panolar', 'Panolar', 'board'], ['messages', 'Mesajlar', 'chat'], ['program', 'Ders programı', 'clock'], ['takvim', 'Takvim', 'calendar'], ['izin', 'İzin defteri', 'calendar'], ['labs', 'Laboratuvarlar', 'chart'], ['study', 'Zihin haritaları', 'file'], ['asistan', 'Asistan', 'spark'], ['yardim', 'Kullanım', 'help']],
 };
 const BADGES = ['messages', 'assignments'];
 // Yükleme sırasında gösterilen iskelet ekran (metin yerine).
@@ -50,7 +51,7 @@ const errorView = error => `<div class="empty">
 // ---------- Tema ----------
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#151c18' : '#f3f6f1';
+  document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#151d19' : '#f3f7f4';
   const glyph = icon(theme === 'dark' ? 'sun' : 'moon');
   if ($('#themeBtn')) $('#themeBtn').innerHTML = glyph;
   if ($('#publicThemeBtn')) $('#publicThemeBtn').innerHTML = glyph;
@@ -88,6 +89,17 @@ function showApp() {
   $('#app').hidden = false;
 }
 
+const NAV_SECTION = {
+  overview: 'Genel',
+  classes: 'Akademik',
+  assignments: 'Akademik',
+  cocuklar: 'Öğrenci Takibi',
+  analiz: 'Yönetim',
+  panolar: 'İletişim & Plan',
+  messages: 'İletişim & Plan',
+  labs: 'Araçlar',
+};
+
 function renderChrome() {
   const me = state.me;
   $('#schoolChip').innerHTML = `<span class="school-mark">${esc(initials(state.school?.name || 'Okul'))}</span>
@@ -96,9 +108,18 @@ function renderChrome() {
   $('#meAvatar').className = `avatar ${tone(me.role)}`;
   $('#meName').textContent = me.name;
   $('#meRole').textContent = me.className ? `${ROLE[me.role]} · ${me.className}` : ROLE[me.role];
-  $('#nav').innerHTML = NAV[me.role].map(([page, label, ic]) => (page === 'labs' ? labFolderHtml() : page === 'study' ? studyFolderHtml() :
-    `<a class="nav-item" href="#/${page}" data-page="${page}">${icon(ic)}<span>${esc(label)}</span>${
-      BADGES.includes(page) ? `<span class="nav-badge" data-badge="${page}" hidden></span>` : ''}</a>`)).join('');
+  const seenGroups = new Set(['Genel']);
+  $('#nav').innerHTML = NAV[me.role].map(([page, label, ic]) => {
+    const group = NAV_SECTION[page];
+    const heading = group && !seenGroups.has(group)
+      ? `<p class="nav-section" aria-hidden="true">${esc(group)}</p>`
+      : '';
+    if (group) seenGroups.add(group);
+    const item = page === 'labs' ? labFolderHtml() : page === 'study' ? studyFolderHtml() :
+      `<a class="nav-item" href="#/${page}" data-page="${page}">${icon(ic)}<span>${esc(label)}</span>${
+        BADGES.includes(page) ? `<span class="nav-badge" data-badge="${page}" hidden></span>` : ''}</a>`;
+    return heading + item;
+  }).join('');
   renderTabbar(me);
 }
 

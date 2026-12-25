@@ -77,8 +77,13 @@ export function apiUrl(path) {
   return `${prefix}/api${path}`;
 }
 
+export function wsUrl(path) {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${location.host}${apiUrl(path)}`;
+}
+
 // ---- API ----
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, timeoutMs = 20_000 } = {}) {
   const init = { method, credentials: 'same-origin', headers: {} };
   if (method !== 'GET') {
     init.headers['Content-Type'] = 'application/json';
@@ -86,11 +91,12 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   let res;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   init.signal = controller.signal;
   try {
     res = await fetch(apiUrl(path), init);
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') throw new Error('Sunucu yanıtı zaman aşımına uğradı. Lütfen tekrar dene.');
     throw new Error('Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.');
   } finally {
     clearTimeout(timer);
@@ -105,7 +111,16 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (res.status === 503) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       await new Promise(r => setTimeout(r, 800 * attempt));
-      try { res = await fetch(apiUrl(path), init); } catch { throw new Error('Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.'); }
+      const retryCtrl = new AbortController();
+      const retryTimer = setTimeout(() => retryCtrl.abort(), timeoutMs);
+      try {
+        res = await fetch(apiUrl(path), { ...init, signal: retryCtrl.signal });
+      } catch (err) {
+        if (err?.name === 'AbortError') throw new Error('Sunucu yanıtı zaman aşımına uğradı. Lütfen tekrar dene.');
+        throw new Error('Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.');
+      } finally {
+        clearTimeout(retryTimer);
+      }
       if (res.ok) break;
     }
   }

@@ -1,8 +1,10 @@
-// Dil Laboratuvarı — Sesli AI Konuşma Partneri (Piple / Praktika tarzı sesli sohbet)
-// @google/genai Interactions API kullanır:
-// - gemini-4-hydrogen: doğal konuşma yanıtı, Türkçe çeviri ve kısa koçluk ipucu
-// - gemini-3.5-transcribe: mikrofon kaydından konuşma çözümü (Web Speech API olmayan tarayıcılar için)
-// - gemini-3.8-flash-lite-tts: doğal insan sesli WAV yanıt üretimi (apiVersion: v1beta)
+// Dil Laboratuvarı — Gerçek Zamanlı Sesli AI Konuşma Partneri
+// 1. Anlık karşılıklı konuşma: @google/genai Live API (gemini-4-live, v1beta BidiGenerateContent)
+//    - 16kHz PCM mikrofon girişi + 24kHz PCM anlık ses çıkışı, kesme (barge-in) ve anlık altyazı
+// 2. Yedek/Metin turu: @google/genai Interactions API:
+//    - gemini-helium / gemini-3.5-flash-lite / gemini-4-hydrogen: konuşma yanıtı, Türkçe çeviri ve koçluk ipucu
+//    - gemini-3.5-transcribe: mikrofon kaydından konuşma çözümü
+//    - gemini-3.8-flash-lite-tts: doğal insan sesli WAV yanıt üretimi (apiVersion: v1beta)
 
 const { AiError } = require('./ai');
 
@@ -10,6 +12,7 @@ const TEXT_MODEL = 'gemini-helium';
 const TEXT_MODEL_CHAIN = ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
 const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe';
+const LIVE_MODEL = 'gemini-4-live';
 const VOICES = new Set(['Kore', 'Puck', 'Zephyr', 'Charon', 'Fenrir']);
 const SCENARIOS = {
   free: 'Serbest günlük sohbet — doğal, samimi ve merak uyandıran sorular sor',
@@ -24,16 +27,17 @@ const LEVELS = {
   C1: 'C1 İleri (akıcı, zengin ve doğal anadil konuşması kullan)',
 };
 
+// Modül kapsamında tekil istemciler (v1beta Live API + metin/etkileşim istemcisi).
 let clientsPromise = null;
 async function getClients() {
   if (!clientsPromise) {
-    clientsPromise = import('@google/genai').then(({ GoogleGenAI }) => {
+    clientsPromise = import('@google/genai').then(({ GoogleGenAI, Modality, ThinkingLevel }) => {
       const apiKey = process.env.GEMINI_API_KEY;
       const headers = { 'User-Agent': 'aistudio-build' };
-      return {
-        ai: new GoogleGenAI({ apiKey, httpOptions: { headers } }),
-        audioAi: new GoogleGenAI({ apiKey, apiVersion: 'v1beta', httpOptions: { headers } }),
-      };
+      const ai = new GoogleGenAI({ apiKey, httpOptions: { headers } });
+      // Live API (BidiGenerateContent) ve TTS için v1beta zorunludur (@google/genai 3.x varsayılanı v1'dir).
+      const liveAi = new GoogleGenAI({ apiKey, apiVersion: 'v1beta', httpOptions: { headers } });
+      return { ai, liveAi, audioAi: liveAi, Modality, ThinkingLevel };
     });
   }
   return clientsPromise;
@@ -53,7 +57,7 @@ function isTransientError(err) {
 function mapSdkError(err) {
   const status = Number(err?.status || err?.code || 0);
   const msg = String(err?.message || '');
-  if (status === 429 || /RESOURCE_EXHAUSTED/i.test(msg)) {
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(msg)) {
     return new AiError(429, 'Sesli AI konuşma limiti geçici olarak doldu (429). Lütfen 15–30 saniye bekleyip tekrar deneyin.');
   }
   if (status === 503 || /UNAVAILABLE|OVERLOADED/i.test(msg)) {
@@ -69,6 +73,62 @@ function mapSdkError(err) {
     return new AiError(503, 'Sesli konuşma modeli şu an erişilebilir değil.');
   }
   return new AiError(502, 'Sesli AI partnerine şu an ulaşılamıyor. Lütfen tekrar deneyin.');
+}
+
+function buildLiveSystemInstruction({ langName = 'İngilizce', langNative = 'English', level = 'A1', scenario = 'free' } = {}) {
+  const levelGuide = LEVELS[level] || LEVELS.A1;
+  const scenarioGuide = SCENARIOS[scenario] || SCENARIOS.free;
+  return [
+    `Sen samimi, sabırlı ve teşvik edici bir ${langName} (${langNative}) gerçek zamanlı sesli konuşma partnerisin.`,
+    `Öğrenci seninle canlı mikrofon üzerinden pratik yapıyor; yanıtların doğal ve akıcı bir sohbet hızında olmalı.`,
+    `Dil düzeyi: ${levelGuide}.`,
+    `Senaryo: ${scenarioGuide}.`,
+    `Kurallar:`,
+    `1. Her turda KESİNLİKLE ${langName} konuş ve cevabını 1-2 kısa, doğal cümleyle sınırla; sonunda öğrencinin konuşmasını sürdürecek kolay ve samimi bir soru sor.`,
+    `2. Konuşma seslendirildiği için yıldız, markdown, parantez içi sahne yönergesi veya emoji kullanma.`,
+    `3. Öğrenci takılırsa veya Türkçe yardım isterse çok kısa 1 cümle Türkçe ipucu/düzeltme verip hemen ${langName} konuşmaya geri dön.`,
+    `4. Öğrenci sözünü keserse dur ve hemen yeni söylediğine yanıt ver.`,
+    `5. Kişisel bilgi isteme; okul ortamına uygun, güvenli ve destekleyici kal.`,
+  ].join('\n');
+}
+
+function buildGreetingTurnPrompt({ langName = 'İngilizce', scenario = 'free', level = 'A1' } = {}) {
+  const scenarioGuide = SCENARIOS[scenario] || SCENARIOS.free;
+  return `Öğrenci canlı sesli görüşmeye bağlandı (Dil: ${langName}, Düzey: ${level}, Senaryo: ${scenarioGuide}). Öğrenciyi ${langName} dilinde sıcak şekilde selamla, rolüne göre 1 kısa cümle söyle ve ilk kolay soruyu sor.`;
+}
+
+async function createLiveLanguageSession({
+  langName = 'İngilizce',
+  langNative = 'English',
+  level = 'A1',
+  scenario = 'free',
+  voice = 'Kore',
+  onMessage,
+  onError,
+  onClose,
+} = {}) {
+  const { liveAi, Modality, ThinkingLevel } = await getClients();
+  const safeVoice = VOICES.has(voice) ? voice : 'Kore';
+  const systemInstruction = buildLiveSystemInstruction({ langName, langNative, level, scenario });
+
+  return liveAi.live.connect({
+    model: LIVE_MODEL,
+    config: {
+      responseModalities: [Modality.AUDIO],
+      speechConfig: {
+        voiceConfig: { prebuiltVoiceConfig: { voiceName: safeVoice } },
+      },
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+      systemInstruction,
+    },
+    callbacks: {
+      onmessage: message => onMessage?.(message),
+      onerror: err => onError?.(err),
+      onclose: ev => onClose?.(ev),
+    },
+  });
 }
 
 function extractText(interaction) {
@@ -94,7 +154,7 @@ function parseTurnJson(raw) {
 async function transcribeAudio({ audioBase64, mimeType, langName }) {
   const { audioAi } = await getClients();
   let lastErr = null;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const interaction = await audioAi.interactions.create({
         model: TRANSCRIBE_MODEL,
@@ -114,8 +174,8 @@ async function transcribeAudio({ audioBase64, mimeType, langName }) {
       return extractText(interaction);
     } catch (err) {
       lastErr = err;
-      if (attempt < 2 && isTransientError(err)) {
-        await wait(350 * (attempt + 1));
+      if (attempt < 1 && isTransientError(err)) {
+        await wait(250 * (attempt + 1));
         continue;
       }
       break;
@@ -135,11 +195,11 @@ async function generateTurn({
 
   const systemInstruction = [
     `Sen samimi, sabırlı ve teşvik edici bir ${langName} (${langNative}) sesli konuşma partnerisin.`,
-    `Öğrenci bu dilde yalnızca sesli pratik yapıyor.`,
+    `Öğrenci bu dilde pratik yapıyor.`,
     `Dil düzeyi: ${levelGuide}.`,
     `Senaryo: ${scenarioGuide}.`,
     `Kurallar:`,
-    `1. "reply" alanı KESİNLİKLE yalnızca ${langName} dilinde, 1-3 kısa ve doğal konuşma cümlesi olsun; metin sesli okunacağı için markdown, yıldız, madde işareti veya emoji koyma ve diyaloğu sürdürecek kısa bir soru ekle.`,
+    `1. "reply" alanı KESİNLİKLE yalnızca ${langName} dilinde, 1-2 kısa ve doğal konuşma cümlesi olsun; metin sesli okunacağı için markdown, yıldız, madde işareti veya emoji koyma ve diyaloğu sürdürecek kısa bir soru ekle.`,
     `2. "translationTr" alanına "reply" metninin doğal Türkçe çevirisini yaz.`,
     `3. "coachTip" alanına öğrencinin son cümlesinde dilbilgisi/kelime hatası varsa çok nazik 1 cümlelik Türkçe düzeltme veya güzel söylediyse kısa bir övgü yaz (ilk karşılama turundaysa boş string "" bırakabilirsin).`,
     `4. "suggestions" alanına öğrencinin sıradaki turda söyleyebileceği 2 kısa doğal ${langName} yanıt önerisi ve Türkçe karşılığını ekle.`,
@@ -147,7 +207,7 @@ async function generateTurn({
   ].join('\n');
 
   const trimmedHistory = Array.isArray(history)
-    ? history.slice(-8).map(m => `${m.role === 'assistant' ? 'Partner' : 'Öğrenci'}: ${String(m.text || '').slice(0, 400)}`).join('\n')
+    ? history.slice(-6).map(m => `${m.role === 'assistant' ? 'Partner' : 'Öğrenci'}: ${String(m.text || '').slice(0, 300)}`).join('\n')
     : '';
 
   const prompt = startGreeting
@@ -162,7 +222,7 @@ async function generateTurn({
     schema: {
       type: 'object',
       properties: {
-        reply: { type: 'string', description: 'Spoken reply strictly in target language, plain text, 1-3 natural sentences.' },
+        reply: { type: 'string', description: 'Spoken reply strictly in target language, plain text, 1-2 natural sentences.' },
         translationTr: { type: 'string', description: 'Natural Turkish translation of reply.' },
         coachTip: { type: 'string', description: 'Short friendly Turkish coaching tip or empty string.' },
         suggestions: {
@@ -192,7 +252,7 @@ async function generateTurn({
       store: false,
     };
     if (model !== 'gemini-3.5-flash-lite') {
-      req.generation_config = { thinking_level: 'low' };
+      req.generation_config = { thinking_level: 'minimal' };
     }
     try {
       const interaction = await ai.interactions.create(req);
@@ -217,7 +277,7 @@ async function generateTurn({
       }
       if (isTransientError(err) && i < TEXT_MODEL_CHAIN.length - 1) {
         console.warn(`Gemini konuşma modeli yedeklenecek (${model}):`, err?.status || err?.name || 'error');
-        await wait(350 * (i + 1));
+        await wait(250 * (i + 1));
         continue;
       }
       break;
@@ -279,7 +339,7 @@ async function voiceTurn({
   langCode, langName, langNative, langBcp,
   level = 'A1', scenario = 'free', voice = 'Kore',
   userText = '', audioBase64 = '', audioMime = '',
-  history = [], startGreeting = false,
+  history = [], startGreeting = false, skipTts = false,
 }) {
   let transcript = String(userText || '').trim();
   if (!transcript && audioBase64 && !startGreeting) {
@@ -301,7 +361,7 @@ async function voiceTurn({
   if (!turn.reply) {
     throw new AiError(502, 'Sesli yanıt oluşturulamadı. Lütfen tekrar deneyin.');
   }
-  const speech = await synthesizeSpeech({ text: turn.reply, langBcp, voice });
+  const speech = skipTts ? { audioBase64: null, audioMime: null } : await synthesizeSpeech({ text: turn.reply, langBcp, voice });
   return {
     userTranscript: transcript,
     reply: turn.reply,
@@ -314,6 +374,7 @@ async function voiceTurn({
 }
 
 module.exports = {
-  TEXT_MODEL, TTS_MODEL, TRANSCRIBE_MODEL, VOICES, SCENARIOS, LEVELS,
+  TEXT_MODEL, TTS_MODEL, TRANSCRIBE_MODEL, LIVE_MODEL, VOICES, SCENARIOS, LEVELS,
   voiceTurn, generateTurn, synthesizeSpeech, transcribeAudio,
+  createLiveLanguageSession, buildLiveSystemInstruction, buildGreetingTurnPrompt, mapSdkError,
 };

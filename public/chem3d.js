@@ -2779,7 +2779,7 @@ export function initChem3d(containerId, { onStatus = () => {} } = {}) {
         lcdVal.textContent = surfaceTemp !== null ? `${surfaceTemp.toFixed(1)} °C` : '— °C';
         const flameEm = t ? flameEmissionFor(t.userData.contents) : null;
         lcdInfo.textContent = t
-          ? `${tubeInfo(t)}${flameEm ? ` · Alev: ${flameEm.label} (${flameEm.wavelength} nm)` : ''}`
+          ? `${tubeInfo(t)}${flameEm ? ` · Alev: ${flameEm.label}` : ''}`
           : rKind === 'burner'
             ? (lit ? 'Brülör alev konisi aktif (~420 °C)' : 'Brülör kapalı (22.4 °C)')
             : rKind === 'distiller'

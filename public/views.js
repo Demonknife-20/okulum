@@ -3,7 +3,7 @@ import { renderMarkdown } from './markdown.js';
 import { enablePush, disablePush, isSubscribed } from './push.js';
 import { mountGraph } from './graph.js';
 import { projectile, trajectory, titrationPH, equivalenceVolume, titrationSeries, ohm, equivalentResistance, pendulum, thinLens, uniformlyAccelerated, kineticEnergy, potentialEnergy, waveSpeed, punnettSquare, dnaReplication, enzymeKinetics, photosynthesis, cellCycle, heartRate, springOscillator, springSeries, normalizeSortStep } from './labs.js';
-import { ELEMENTS, bestReaction, parseFormulaComp, atomComp, iconFor, molarMass, moles, molarity, dilutionVolume, strongAcidPH, strongBasePH, ELEMENT_CATEGORIES, elementCategory, elementDetails, indicatorColor, idealGas, percentYield } from './chem.js';
+import { ELEMENTS, bestReaction, parseFormulaComp, atomComp, iconFor, molarMass, moles, molarity, dilutionVolume, strongAcidPH, strongBasePH, elementCategory, elementDetails, indicatorColor, idealGas, percentYield } from './chem.js';
 import { parseBase, toBase, truthTable, bubbleSortSteps, mergeSortSteps, quickSortSteps, textToBinary, binaryToText, hexToRgb, rgbToHex, binaryAdd } from './computing.js';
 import { runPython, highlightPython, pyHint } from './pyterm.js';
 import { fxEnabled, setFx } from './fx.js';
@@ -61,11 +61,13 @@ const firstName = name => String(name || '').split(' ')[0];
 const isPast = iso => Boolean(iso) && new Date(iso) < new Date();
 const uniqueBy = (list, key) => [...new Map(list.map(item => [item[key], item])).values()];
 const pager = (total, page, size, action) => {
-  const pages = Math.max(1, Math.ceil(total / size));
+  const safeTotal = Math.max(0, Number(total) || 0);
+  const safeSize = Math.max(1, Number(size) || 20);
+  const pages = Math.max(1, Math.ceil(safeTotal / safeSize));
   if (pages <= 1) return '';
   return `<nav class="pager" aria-label="Sayfa gezinmesi">
     <button class="btn ghost sm" type="button" data-action="${action}" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>← Önceki</button>
-    <span class="muted">Sayfa ${page} / ${pages} · ${total} kayıt</span>
+    <span class="muted">Sayfa ${page} / ${pages} · ${safeTotal} kayıt</span>
     <button class="btn ghost sm" type="button" data-action="${action}" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>Sonraki →</button>
   </nav>`;
 };
@@ -5894,7 +5896,7 @@ function setupChemGame() {
       li.querySelector('b').textContent = p.formula;
       li.querySelector('span').textContent = p.name;
       let mmText = '';
-      try { mmText = `${turkishNum(molarMass(p.formula))} g/mol`; } catch {}
+      try { mmText = `${turkishNum(molarMass(p.formula))} g/mol`; } catch { mmText = ''; }
       li.querySelector('small').textContent = mmText;
     });
   };
@@ -6772,9 +6774,36 @@ ACTIONS['ggb-del'] = async el => {
   refresh();
 };
 
+// ---------- Laboratuvarlar ana dizini ----------
+const LAB_HUB_ITEMS = [
+  ['kimya3d', 'Kimya 3D Laboratuvarı', 'Üç boyutlu sanal tezgâh, dijital tartı, UV-Vis spektrofotometre ve tepkimeler', 'Kimya · Three.js / WebGL', 'cube'],
+  ['kimya', 'Kimya Laboratuvarı', 'Periyodik tablo, bileşik sentezleme, molar kütle ve asit-baz titrasyon simülatörü', 'Kimya · Analitik & Titrasyon', 'chart'],
+  ['dil', 'Dil Laboratuvarı', '55 dünya dili, sınıf düzeyine uyarlı üniteler ve gerçek zamanlı sesli AI konuşma stüdyosu', 'Dil · 55 Dil + Canlı Ses', 'globe'],
+  ['geogebra', 'Matematik Laboratuvarı', 'Etkileşimli fonksiyon çizici, denklem kökleri, geometri ve öğretmen materyalleri', 'Matematik · Grafik & Cebir', 'chart'],
+  ['fizik', 'Fizik Laboratuvarı', 'Eğik atış, sarkaç, çarpışma, yay-kütle, Ohm kanunu ve mercek benzetimleri', 'Fizik · Mekanik & Optik', 'chart'],
+  ['biyoloji', 'Biyoloji Laboratuvarı', 'Hücre organelleri inceleme, Punnett karesi genetik çaprazlama ve sanal mikroskop', 'Biyoloji · Hücre & Genetik', 'chart'],
+  ['bilgisayar', 'Bilgisayar Laboratuvarı', 'Sayı tabanı dönüşümü, mantık kapıları doğruluk tablosu ve tarayıcı içi Python', 'Bilişim · Mantık & Python', 'chart'],
+  ['topography', 'Türkiye Topoğrafya', 'Yükselti profilleri, yer şekilleri ve etkileşimli fiziki harita inceleme aracı', 'Coğrafya · Harita & Yükselti', 'chart'],
+];
+
+async function pageLabs() {
+  const cards = LAB_HUB_ITEMS.map(([slug, title, desc, meta, ic], idx) => `
+    <a class="lab-hub-card" href="#/${slug}">
+      <div class="lab-hub-top">
+        <span class="lab-hub-meta">${esc(String(idx + 1).padStart(2, '0'))} · ${esc(meta)}</span>
+        <span class="lab-hub-ico" aria-hidden="true">${icon(ic)}</span>
+      </div>
+      <h3>${esc(title)}</h3>
+      <p>${esc(desc)}</p>
+      <span class="lab-hub-go">Laboratuvarı aç →</span>
+    </a>`).join('');
+  return { html: `${head('Laboratuvarlar', 'Tüm ders alanları için etkileşimli sanal deney ve simülasyon ortamları.')}<div class="labs-hub-grid">${cards}</div>` };
+}
+
 // ---------- Yönlendirme tablosu ----------
 const PAGES = {
   dil: pageEnglish, ingilizce: pageEnglish,
+  labs: pageLabs,
   overview: pageOverview, classes: pageClasses, assignments: pageAssignments, attendance: pageAttendance,
   messages: pageMessages, people: pagePeople, school: pageSchool, audit: pageAudit,
   yardim: async () => ({ html: helpHtml() }),

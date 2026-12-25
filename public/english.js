@@ -1,7 +1,7 @@
 // Dil Laboratuvarı: İngilizce (1-12. sınıf müfredatı) ve tüm dünya dilleri,
 // "En Bilinen Diller" kısayolları, yanlış soru tekrar turu, sınırsız telaffuz denemesi,
 // öğretmen ve veli ilerleme takibi.
-import { api, esc, icon, state, ROLE, paintWidths, toast, todayIso, fmtDate } from './core.js';
+import { api, wsUrl, esc, icon, state, ROLE, paintWidths, toast, todayIso, fmtDate } from './core.js';
 import { fxEnabled } from './fx.js';
 import {
   GRADES, GRADE_META, UNITS_BY_GRADE, gradeFromClassName, unitsForGrade,
@@ -142,7 +142,7 @@ const S = {
   labRows: [],
   parentChildren: [],
   parentLabChildren: [],
-  // Sesli AI Konuşma Partneri (Piple / ses-öncelikli pratik)
+  // Sesli AI Konuşma Partneri (Gerçek zamanlı Gemini Live API + HTTP yedek)
   aiStatus: null,
   aiStatusLoading: false,
   talkActive: false,
@@ -150,18 +150,34 @@ const S = {
   talkLevel: 'A1',
   talkScenario: 'free',
   talkVoice: 'Kore',
-  talkVoiceOnly: true,
-  talkShowText: false,
+  talkVoiceOnly: false,
+  talkShowText: true,
   talkAutoLoop: true,
+  talkMuted: false,
   talkTurns: [],
   talkInterim: '',
   talkError: '',
+  talkRetryPayload: null,
   talkSuggestions: [],
   talkAudio: null,
   talkAudioUrl: '',
   talkMediaRec: null,
   talkMediaStream: null,
   talkRec: null,
+  // Live WebSocket & PCM ses akışı
+  liveWs: null,
+  liveState: 'off', // 'off' | 'connecting' | 'connected'
+  liveInCtx: null,
+  liveOutCtx: null,
+  liveStream: null,
+  liveProcessor: null,
+  liveSource: null,
+  liveGain: null,
+  liveNextTime: 0,
+  liveScheduled: new Set(),
+  liveInIdx: -1,
+  liveOutIdx: -1,
+  liveTurnDone: false,
 };
 
 function mergeStudentProgress(local, server) {
@@ -547,48 +563,68 @@ function talkStudioHtml() {
   }
 
   const lastPartner = [...S.talkTurns].reverse().find(t => t.role === 'assistant');
-  const orbLabel = S.talkPhase === 'listening'
-    ? 'Seni dinliyorum… Konuşabilirsin'
-    : S.talkPhase === 'thinking'
-      ? 'Partnerin yanıtlıyor…'
-      : S.talkPhase === 'speaking'
-        ? `${activeLang.name} yanıtı dinleniyor…`
-        : S.talkActive
-          ? 'Konuşmak için dokun'
-          : `${activeLang.name} sesli görüşmeye hazır`;
+  const isLive = S.liveState === 'connected';
+  const isConnecting = S.liveState === 'connecting';
 
-  const orbSub = S.talkPhase === 'listening'
-    ? (S.talkInterim ? `"${S.talkInterim}"` : (SR ? 'Cümlen bitince otomatik gönderilir veya alttan durdurabilirsin' : 'Sesin kaydediliyor… bitirince Gönder’e bas'))
+  const orbLabel = isConnecting
+    ? 'Canlı ses bağlantısı kuruluyor…'
     : S.talkPhase === 'speaking'
-      ? 'Sözünü kesip konuşmak için küreye dokunabilirsin'
-      : S.talkPhase === 'thinking'
-        ? 'Doğal telaffuzlu ses hazırlanıyor'
-        : 'Yazmadan, yalnızca sesli konuşarak pratik yap';
+      ? `${activeLang.name} partnerin konuşuyor…`
+      : S.talkPhase === 'listening'
+        ? (S.talkMuted ? 'Mikrofon susturuldu' : 'Anlık dinliyorum… Konuşabilirsin')
+        : S.talkPhase === 'thinking'
+          ? 'Partnerin yanıtlıyor…'
+          : S.talkActive
+            ? (S.talkMuted ? 'Mikrofon kapalı · açmak için dokun' : 'Konuşmaya hazır')
+            : `${activeLang.name} anlık sesli görüşmeye hazır`;
+
+  const orbSub = isConnecting
+    ? 'Mikrofon ve gerçek zamanlı ses kanalı hazırlanıyor'
+    : S.talkPhase === 'speaking'
+      ? 'Konuşmaya başladığında partnerin sözü otomatik kesilir ve seni dinler'
+      : S.talkPhase === 'listening'
+        ? (S.talkInterim ? `"${S.talkInterim}"` : 'Doğal hızda konuş — cümlen bittiğinde anında sesli yanıt verir')
+        : S.talkPhase === 'thinking'
+          ? 'Yanıt hazırlanıyor…'
+          : S.talkActive && S.talkMuted
+            ? 'Tekrar konuşmak için mikrofonu açabilirsin'
+            : 'Tek tıkla başlat, duraksamadan gerçek zamanlı karşılıklı konuş';
+
+  const liveBadge = isLive
+    ? `<div class="talk-live-pill ${S.talkMuted ? 'muted' : ''}" role="status"><i aria-hidden="true"></i><span>${S.talkMuted ? 'Canlı Bağlantı · Mikrofon Susturuldu' : 'Anlık Canlı Ses Aktif'}</span></div>`
+    : isConnecting
+      ? `<div class="talk-live-pill connecting" role="status"><i aria-hidden="true"></i><span>Canlı Bağlantı Kuruluyor…</span></div>`
+      : '';
 
   const primaryAction = !S.talkActive
-    ? `<button class="btn primary talk-cta" type="button" data-en="talk-start">${icon('chat')}<span>🎙️ Görüşmeyi Başlat</span></button>`
-    : S.talkPhase === 'listening'
-      ? `<button class="btn primary talk-cta" type="button" data-en="talk-stop-mic"><span>Tamam, Gönder</span></button>
+    ? `<button class="btn primary talk-cta" type="button" data-en="talk-start">${icon('chat')}<span>🎙️ Anlık Konuşmayı Başlat</span></button>`
+    : isLive || isConnecting
+      ? `<button class="btn ${S.talkMuted ? 'primary' : 'ghost'} talk-cta" type="button" data-en="talk-toggle-mute" ${isConnecting ? 'disabled' : ''}>
+           <span>${S.talkMuted ? '🎙️ Mikrofonu Aç' : '🔇 Mikrofonu Sustur'}</span>
+         </button>
          <button class="btn ghost sm" type="button" data-en="talk-end">Görüşmeyi bitir</button>`
-      : S.talkPhase === 'speaking'
-        ? `<button class="btn primary talk-cta" type="button" data-en="talk-listen"><span>Sözünü kes &amp; Konuş</span></button>
+      : S.talkPhase === 'listening'
+        ? `<button class="btn primary talk-cta" type="button" data-en="talk-stop-mic"><span>Tamam, Gönder</span></button>
            <button class="btn ghost sm" type="button" data-en="talk-end">Görüşmeyi bitir</button>`
-        : S.talkPhase === 'thinking'
-          ? `<button class="btn ghost sm" type="button" data-en="talk-end">Görüşmeyi bitir</button>`
-          : `<button class="btn primary talk-cta" type="button" data-en="talk-listen">${icon('chat')}<span>🎙️ Konuş</span></button>
-             ${lastPartner ? `<button class="btn ghost sm" type="button" data-en="talk-replay">${icon('bell')}<span>Tekrar dinle</span></button>` : ''}
-             <button class="btn ghost sm" type="button" data-en="talk-end">Görüşmeyi bitir</button>`;
+        : S.talkPhase === 'speaking'
+          ? `<button class="btn primary talk-cta" type="button" data-en="talk-listen"><span>Sözünü kes &amp; Konuş</span></button>
+             <button class="btn ghost sm" type="button" data-en="talk-end">Görüşmeyi bitir</button>`
+          : S.talkPhase === 'thinking'
+            ? `<button class="btn ghost sm" type="button" data-en="talk-end">Görüşmeyi bitir</button>`
+            : `<button class="btn primary talk-cta" type="button" data-en="talk-listen">${icon('chat')}<span>🎙️ Konuş</span></button>
+               ${lastPartner ? `<button class="btn ghost sm" type="button" data-en="talk-replay">${icon('bell')}<span>Tekrar dinle</span></button>` : ''}
+               <button class="btn ghost sm" type="button" data-en="talk-end">Görüşmeyi bitir</button>`;
 
   const revealText = !S.talkVoiceOnly || S.talkShowText;
   const transcriptHtml = S.talkTurns.length
     ? `<div class="talk-transcript-wrap">
         <div class="talk-transcript-bar">
           <button class="btn ghost sm" type="button" data-en="talk-toggle-text">
-            <span>${revealText ? 'Altyazıyı gizle (Sadece Ses)' : 'Son konuşmayı ve çeviriyi göster'}</span>
+            <span>${revealText ? 'Altyazıyı gizle (Sadece Ses)' : 'Konuşma metnini göster'}</span>
           </button>
           ${lastPartner?.coachTip ? `<span class="talk-tip-badge">💡 ${esc(lastPartner.coachTip)}</span>` : ''}
         </div>
-        ${revealText ? `<div class="talk-feed">${S.talkTurns.slice(-6).map(t => `<article class="talk-msg ${t.role}">
+        ${revealText ? `<div class="talk-feed">${S.talkTurns.slice(-8).map(t => `<article class="talk-msg ${t.role}">
           <span class="talk-who">${t.role === 'assistant' ? `${activeLang.flag} AI Partner` : 'Sen'}</span>
           <p class="talk-text"${activeLang.rtl && t.role === 'assistant' ? ' dir="rtl"' : ''}>${esc(t.text)}</p>
           ${t.tr ? `<small class="talk-tr">${esc(t.tr)}</small>` : ''}
@@ -605,10 +641,10 @@ function talkStudioHtml() {
       </div>`
     : '';
 
-  const typeFallback = S.talkActive && revealText
+  const typeFallback = S.talkActive && (revealText || !isLive)
     ? `<form class="talk-type-fallback" data-en-form="talkType">
-        <input id="talkTypeInput" type="text" placeholder="${esc(activeLang.name)} yazarak da yanıt verebilirsin…" autocomplete="off">
-        <button class="btn ghost sm" type="submit" ${S.talkPhase === 'thinking' ? 'disabled' : ''}>Gönder</button>
+        <input id="talkTypeInput" type="text" placeholder="${esc(activeLang.name)} yazarak da mesaj gönderebilirsin…" autocomplete="off">
+        <button class="btn ghost sm" type="submit" ${S.talkPhase === 'thinking' || isConnecting ? 'disabled' : ''}>Gönder</button>
       </form>`
     : '';
 
@@ -632,7 +668,8 @@ function talkStudioHtml() {
     </div>
 
     <div class="talk-card">
-      <button class="talk-orb state-${S.talkPhase}" type="button" data-en="talk-orb" aria-label="${esc(orbLabel)}">
+      ${liveBadge}
+      <button class="talk-orb state-${S.talkPhase} ${isLive ? 'is-live' : ''}" type="button" data-en="talk-orb" aria-label="${esc(orbLabel)}">
         <span class="talk-orb-ring r1" aria-hidden="true"></span>
         <span class="talk-orb-ring r2" aria-hidden="true"></span>
         <span class="talk-orb-core">
@@ -642,7 +679,7 @@ function talkStudioHtml() {
       </button>
       <h2 class="talk-status">${esc(orbLabel)}</h2>
       <p class="talk-sub">${esc(orbSub)}</p>
-      ${S.talkError ? `<p class="talk-error" role="alert">${esc(S.talkError)} ${S.talkRetryPayload ? '<button class="btn ghost sm" type="button" data-en="talk-retry">🔄 Tekrar Dene</button>' : ''}</p>` : ''}
+      ${S.talkError ? `<p class="talk-error" role="alert"><span>${esc(S.talkError)}</span> <button class="btn ghost sm" type="button" data-en="talk-retry">🔄 Tekrar Dene</button></p>` : ''}
       <div class="talk-actions">${primaryAction}</div>
       ${transcriptHtml}
       ${hintsHtml}
@@ -806,6 +843,45 @@ function doneHtml(gain, accuracy) {
 
 export async function pageEnglish(params = {}) {
   const root = { el: null };
+  const clearLivePlayback = () => {
+    for (const src of S.liveScheduled) {
+      try { src.onended = null; src.stop(); src.disconnect(); } catch { /* yok say */ }
+    }
+    S.liveScheduled.clear();
+    S.liveNextTime = 0;
+  };
+
+  const stopLiveSession = () => {
+    clearLivePlayback();
+    try { S.liveProcessor?.disconnect(); } catch { /* yok say */ }
+    if (S.liveProcessor) S.liveProcessor.onaudioprocess = null;
+    S.liveProcessor = null;
+    try { S.liveSource?.disconnect(); } catch { /* yok say */ }
+    S.liveSource = null;
+    try { S.liveGain?.disconnect(); } catch { /* yok say */ }
+    S.liveGain = null;
+    try { S.liveStream?.getTracks().forEach(t => t.stop()); } catch { /* yok say */ }
+    S.liveStream = null;
+    try { S.liveInCtx?.close(); } catch { /* yok say */ }
+    S.liveInCtx = null;
+    try { S.liveOutCtx?.close(); } catch { /* yok say */ }
+    S.liveOutCtx = null;
+    if (S.liveWs) {
+      try {
+        S.liveWs.onopen = null;
+        S.liveWs.onmessage = null;
+        S.liveWs.onerror = null;
+        S.liveWs.onclose = null;
+        if (S.liveWs.readyState <= WebSocket.OPEN) S.liveWs.close(1000);
+      } catch { /* yok say */ }
+    }
+    S.liveWs = null;
+    S.liveState = 'off';
+    S.liveInIdx = -1;
+    S.liveOutIdx = -1;
+    S.liveTurnDone = false;
+  };
+
   const stopTalkMedia = () => {
     try { S.talkRec?.abort(); } catch { /* yok say */ }
     S.talkRec = null;
@@ -833,6 +909,7 @@ export async function pageEnglish(params = {}) {
     try { speechSynthesis?.cancel(); S.rec?.abort(); } catch { /* yok say */ }
     S.listening = false;
     stopTalkMedia();
+    stopLiveSession();
   };
   const role = state.me?.role;
   S.view = 'home';
@@ -1070,11 +1147,310 @@ export async function pageEnglish(params = {}) {
     try { rec.start(); show(); } catch { S.listening = false; show(); }
   };
 
-  // ---------- Sesli AI Konuşma Akışı (Piple / Ses-öncelikli) ----------
+  // ---------- Sesli AI Konuşma Akışı (Gerçek Zamanlı Gemini Live API + HTTP Yedek) ----------
   let startTalkListen;
 
-  const playTalkResponse = (turn, activeLang) => {
+  const downsampleFloatTo16kPcmBase64 = (float32, srcRate) => {
+    let outLen = float32.length;
+    if (srcRate > 16000) outLen = Math.max(1, Math.floor((float32.length * 16000) / srcRate));
+    const int16 = new Int16Array(outLen);
+    const ratio = srcRate / 16000;
+    for (let k = 0; k < outLen; k += 1) {
+      const sample = srcRate === 16000 ? float32[k] : float32[Math.min(float32.length - 1, Math.floor(k * ratio))];
+      const clamped = Math.max(-1, Math.min(1, sample));
+      int16[k] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+    }
+    const bytes = new Uint8Array(int16.buffer);
+    let bin = '';
+    for (let k = 0; k < bytes.length; k += 8192) {
+      bin += String.fromCharCode(...bytes.subarray(k, k + 8192));
+    }
+    return btoa(bin);
+  };
+
+  const scheduleLivePcmChunk = base64 => {
+    const ctx = S.liveOutCtx;
+    if (!ctx || !base64 || S.liveState !== 'connected') return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const bin = atob(base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k += 1) bytes[k] = bin.charCodeAt(k);
+    const samples = Math.floor(bytes.length / 2);
+    if (!samples) return;
+    const pcm16 = new Int16Array(bytes.buffer, 0, samples);
+    const float32 = new Float32Array(samples);
+    for (let k = 0; k < samples; k += 1) float32[k] = pcm16[k] / 32768;
+
+    const buffer = ctx.createBuffer(1, samples, 24000);
+    buffer.getChannelData(0).set(float32);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+
+    const now = ctx.currentTime;
+    if (S.liveNextTime < now) S.liveNextTime = now + 0.025;
+    const startAt = S.liveNextTime;
+    S.liveNextTime += buffer.duration;
+    S.liveScheduled.add(src);
+
+    if (S.talkPhase !== 'speaking') {
+      S.talkPhase = 'speaking';
+      updateLiveDom();
+    }
+
+    src.onended = () => {
+      S.liveScheduled.delete(src);
+      if (S.liveScheduled.size === 0 && S.liveTurnDone && S.liveState === 'connected') {
+        S.talkPhase = S.talkMuted ? 'idle' : 'listening';
+        updateLiveDom();
+      }
+    };
+    src.start(startAt);
+  };
+
+  const syncLiveFeedDom = () => {
+    if (!root.el?.isConnected) return;
+    const wrap = root.el.querySelector('.talk-transcript-wrap');
+    if (!wrap && S.talkTurns.length) {
+      show();
+      return;
+    }
+    const feed = root.el.querySelector('.talk-feed');
+    if (!feed) return;
+    const activeLang = getLanguage(S.lang);
+    feed.innerHTML = S.talkTurns.slice(-8).map(t => `<article class="talk-msg ${t.role}">
+      <span class="talk-who">${t.role === 'assistant' ? `${activeLang.flag} AI Partner` : 'Sen'}</span>
+      <p class="talk-text"${activeLang.rtl && t.role === 'assistant' ? ' dir="rtl"' : ''}>${esc(t.text)}</p>
+      ${t.tr ? `<small class="talk-tr">${esc(t.tr)}</small>` : ''}
+    </article>`).join('');
+    feed.scrollTop = feed.scrollHeight;
+  };
+
+  const updateLiveDom = () => {
+    if (!root.el?.isConnected) return;
+    const orb = root.el.querySelector('.talk-orb');
+    if (orb) {
+      orb.className = `talk-orb state-${S.talkPhase} ${S.liveState === 'connected' ? 'is-live' : ''}`;
+    }
+    const statusEl = root.el.querySelector('.talk-status');
+    const subEl = root.el.querySelector('.talk-sub');
+    const activeLang = getLanguage(S.lang);
+    if (statusEl) {
+      statusEl.textContent = S.liveState === 'connecting'
+        ? 'Canlı ses bağlantısı kuruluyor…'
+        : S.talkPhase === 'speaking'
+          ? `${activeLang.name} partnerin konuşuyor…`
+          : S.talkPhase === 'listening'
+            ? (S.talkMuted ? 'Mikrofon susturuldu' : 'Anlık dinliyorum… Konuşabilirsin')
+            : S.talkActive
+              ? 'Konuşmaya hazır'
+              : `${activeLang.name} anlık sesli görüşmeye hazır`;
+    }
+    if (subEl) {
+      subEl.textContent = S.talkPhase === 'speaking'
+        ? 'Konuşmaya başladığında partnerin sözü otomatik kesilir ve seni dinler'
+        : S.talkPhase === 'listening'
+          ? (S.talkInterim ? `"${S.talkInterim}"` : 'Doğal hızda konuş — cümlen bittiğinde anında sesli yanıt verir')
+          : 'Mikrofonu açıp konuşmaya devam edebilirsin';
+    }
+  };
+
+  const appendLiveTranscript = (kind, chunk) => {
+    const piece = String(chunk || '');
+    if (!piece) return;
+    if (kind === 'input') {
+      S.liveOutIdx = -1;
+      if (S.liveInIdx < 0 || S.talkTurns[S.liveInIdx]?.role !== 'user') {
+        S.talkTurns = [...S.talkTurns, { role: 'user', text: piece.trimStart() }];
+        S.liveInIdx = S.talkTurns.length - 1;
+      } else {
+        const cur = S.talkTurns[S.liveInIdx].text;
+        S.talkTurns[S.liveInIdx].text = `${cur}${piece}`;
+      }
+      S.talkInterim = S.talkTurns[S.liveInIdx].text.trim();
+      updateLiveDom();
+    } else {
+      S.liveInIdx = -1;
+      S.talkInterim = '';
+      if (S.liveOutIdx < 0 || S.talkTurns[S.liveOutIdx]?.role !== 'assistant') {
+        S.talkTurns = [...S.talkTurns, { role: 'assistant', text: piece.trimStart() }];
+        S.liveOutIdx = S.talkTurns.length - 1;
+      } else {
+        const cur = S.talkTurns[S.liveOutIdx].text;
+        S.talkTurns[S.liveOutIdx].text = `${cur}${piece}`;
+      }
+    }
+    syncLiveFeedDom();
+  };
+
+  const startLiveSession = async () => {
+    if (S.liveState === 'connecting') return;
     stopAudio();
+    const activeLang = getLanguage(S.lang);
+    S.talkActive = true;
+    S.talkMuted = false;
+    S.talkError = '';
+    S.talkInterim = '';
+    S.talkRetryPayload = null;
+    S.talkPhase = 'thinking';
+    S.liveState = 'connecting';
+    S.liveTurnDone = false;
+    show();
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx || !navigator.mediaDevices?.getUserMedia || typeof WebSocket === 'undefined') {
+      S.liveState = 'off';
+      await sendTalkTurn({ startGreeting: true });
+      return;
+    }
+
+    let micStream;
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+    } catch {
+      S.liveState = 'off';
+      S.talkPhase = 'idle';
+      S.talkError = 'Mikrofon izni verilmedi. Tarayıcı ayarlarından mikrofon izni verip tekrar deneyin.';
+      show();
+      return;
+    }
+
+    if (!S.talkActive) {
+      micStream.getTracks().forEach(t => t.stop());
+      return;
+    }
+
+    try {
+      S.liveOutCtx = new AudioCtx({ sampleRate: 24000 });
+    } catch {
+      S.liveOutCtx = new AudioCtx();
+    }
+    if (S.liveOutCtx.state === 'suspended') S.liveOutCtx.resume().catch(() => {});
+
+    try {
+      S.liveInCtx = new AudioCtx({ sampleRate: 16000 });
+    } catch {
+      S.liveInCtx = new AudioCtx();
+    }
+    if (S.liveInCtx.state === 'suspended') S.liveInCtx.resume().catch(() => {});
+
+    S.liveStream = micStream;
+    const params = new URLSearchParams({
+      langCode: activeLang.code,
+      langName: activeLang.name,
+      langNative: activeLang.native,
+      langBcp: activeLang.bcp,
+      level: S.talkLevel,
+      scenario: S.talkScenario,
+      voice: S.talkVoice,
+      greet: '1',
+    });
+
+    const ws = new WebSocket(wsUrl(`/ai/language-live?${params.toString()}`));
+    S.liveWs = ws;
+    let openedOnce = false;
+
+    const startMicPump = () => {
+      if (!S.liveInCtx || !S.liveStream || S.liveProcessor) return;
+      const source = S.liveInCtx.createMediaStreamSource(S.liveStream);
+      const processor = S.liveInCtx.createScriptProcessor(2048, 1, 1);
+      const zeroGain = S.liveInCtx.createGain();
+      zeroGain.gain.value = 0;
+      source.connect(processor);
+      processor.connect(zeroGain);
+      zeroGain.connect(S.liveInCtx.destination);
+      S.liveSource = source;
+      S.liveProcessor = processor;
+      S.liveGain = zeroGain;
+
+      processor.onaudioprocess = ev => {
+        if (S.liveState !== 'connected' || S.talkMuted || ws.readyState !== WebSocket.OPEN) return;
+        const input = ev.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (let k = 0; k < input.length; k += 8) sum += Math.abs(input[k]);
+        const lvl = Math.min(1, (sum / (input.length / 8)) * 5);
+        const orb = root.el?.querySelector('.talk-orb');
+        if (orb) orb.style.setProperty('--mic-lvl', lvl.toFixed(2));
+        const base64 = downsampleFloatTo16kPcmBase64(input, S.liveInCtx.sampleRate);
+        try { ws.send(JSON.stringify({ type: 'audio', data: base64 })); } catch { /* kapalı */ }
+      };
+    };
+
+    ws.onopen = () => {
+      /* ready mesajı Gemini Live oturumu açılınca gelir */
+    };
+
+    ws.onmessage = ev => {
+      if (S.liveWs !== ws) return;
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.type === 'ready') {
+        openedOnce = true;
+        S.liveState = 'connected';
+        S.talkError = '';
+        S.talkPhase = 'listening';
+        startMicPump();
+        show();
+      } else if (msg.type === 'audio' && msg.data) {
+        S.liveTurnDone = false;
+        scheduleLivePcmChunk(msg.data);
+      } else if (msg.type === 'inputTranscript' && msg.text) {
+        appendLiveTranscript('input', msg.text);
+      } else if (msg.type === 'outputTranscript' && msg.text) {
+        appendLiveTranscript('output', msg.text);
+      } else if (msg.type === 'interrupted') {
+        clearLivePlayback();
+        S.liveOutIdx = -1;
+        S.liveTurnDone = false;
+        S.talkPhase = S.talkMuted ? 'idle' : 'listening';
+        updateLiveDom();
+      } else if (msg.type === 'turnComplete') {
+        S.liveTurnDone = true;
+        S.liveInIdx = -1;
+        S.liveOutIdx = -1;
+        if (S.liveScheduled.size === 0) {
+          S.talkPhase = S.talkMuted ? 'idle' : 'listening';
+          updateLiveDom();
+        }
+      } else if (msg.type === 'error') {
+        S.talkError = msg.message || 'Canlı ses bağlantısında hata oluştu.';
+        stopLiveSession();
+        S.talkActive = true;
+        S.talkPhase = 'idle';
+        show();
+      }
+    };
+
+    ws.onerror = () => {
+      if (S.liveWs !== ws) return;
+      if (!openedOnce) {
+        S.talkError = 'Canlı ses bağlantısı kurulamadı. Sunucu bağlantısını kontrol edip tekrar deneyin.';
+        stopLiveSession();
+        S.talkActive = true;
+        S.talkPhase = 'idle';
+        show();
+      }
+    };
+
+    ws.onclose = () => {
+      if (S.liveWs !== ws) return;
+      const hadError = Boolean(S.talkError);
+      stopLiveSession();
+      if (S.talkActive) {
+        S.talkPhase = 'idle';
+        if (!hadError && !openedOnce) {
+          S.talkError = 'Canlı ses oturumu başlatılamadı. Lütfen tekrar deneyin.';
+        }
+        show();
+      }
+    };
+  };
+
+  const playTalkResponse = (turn, activeLang) => {
+    stopTalkMedia();
+    try { speechSynthesis?.cancel(); } catch { /* yok say */ }
     if (!S.talkActive) return;
     S.talkPhase = 'speaking';
     show();
@@ -1083,12 +1459,12 @@ export async function pageEnglish(params = {}) {
       if (!S.talkActive) return;
       S.talkPhase = 'idle';
       show();
-      if (S.talkAutoLoop && S.tab === 'talk') {
+      if (S.talkAutoLoop && S.tab === 'talk' && S.liveState === 'off') {
         setTimeout(() => {
           if (S.talkActive && S.talkPhase === 'idle' && S.tab === 'talk') {
             startTalkListen();
           }
-        }, 380);
+        }, 320);
       }
     };
 
@@ -1108,21 +1484,35 @@ export async function pageEnglish(params = {}) {
         };
         audio.onerror = () => {
           stopTalkMedia();
-          say(turn.reply, 0.92, activeLang.bcp, finishSpeaking);
+          say(turn.reply, 0.95, activeLang.bcp, finishSpeaking);
         };
         audio.play().catch(() => {
           stopTalkMedia();
-          say(turn.reply, 0.92, activeLang.bcp, finishSpeaking);
+          say(turn.reply, 0.95, activeLang.bcp, finishSpeaking);
         });
         return;
       } catch {
         /* tarayıcı TTS yedeğine düş */
       }
     }
-    say(turn.reply, 0.92, activeLang.bcp, finishSpeaking);
+    say(turn.reply, 0.95, activeLang.bcp, finishSpeaking);
   };
 
   const sendTalkTurn = async ({ message = '', audioBase64 = '', audioMime = '', startGreeting = false, isRetry = false } = {}) => {
+    if (S.liveWs && S.liveWs.readyState === WebSocket.OPEN && S.liveState === 'connected' && message) {
+      clearLivePlayback();
+      S.liveInIdx = -1;
+      S.liveOutIdx = -1;
+      S.talkTurns = [...S.talkTurns, { role: 'user', text: message }];
+      S.talkPhase = 'thinking';
+      try {
+        S.liveWs.send(JSON.stringify({ type: 'text', text: message }));
+      } catch {
+        S.talkError = 'Canlı bağlantı kesildi.';
+      }
+      show();
+      return;
+    }
     if (S.talkPhase === 'thinking') return;
     const activeLang = getLanguage(S.lang);
     stopTalkMedia();
@@ -1138,6 +1528,7 @@ export async function pageEnglish(params = {}) {
     try {
       const res = await api('/ai/language-talk', {
         method: 'POST',
+        timeoutMs: 45_000,
         body: {
           langCode: activeLang.code,
           langName: activeLang.name,
@@ -1223,7 +1614,8 @@ export async function pageEnglish(params = {}) {
   startTalkListen = () => {
     if (!S.talkActive || S.talkPhase === 'thinking') return;
     const activeLang = getLanguage(S.lang);
-    stopAudio();
+    stopTalkMedia();
+    try { speechSynthesis?.cancel(); } catch { /* yok say */ }
     S.talkError = '';
     S.talkInterim = '';
 
@@ -1291,19 +1683,18 @@ export async function pageEnglish(params = {}) {
   };
 
   const startTalkSession = async () => {
-    if (S.talkPhase === 'thinking') return;
-    S.talkActive = true;
     S.talkTurns = [];
     S.talkSuggestions = [];
     S.talkError = '';
     S.talkRetryPayload = null;
-    await sendTalkTurn({ startGreeting: true });
+    await startLiveSession();
   };
 
   const endTalkSession = () => {
     S.talkActive = false;
     S.talkPhase = 'idle';
     S.talkInterim = '';
+    S.talkMuted = false;
     S.talkRetryPayload = null;
     stopAudio();
     show();
@@ -1362,15 +1753,37 @@ export async function pageEnglish(params = {}) {
       case 'talk-start': startTalkSession(); break;
       case 'talk-retry':
         if (S.talkRetryPayload) sendTalkTurn({ ...S.talkRetryPayload, isRetry: true });
-        else startTalkSession();
+        else startLiveSession();
+        break;
+      case 'talk-toggle-mute':
+        if (S.liveState === 'connected') {
+          S.talkMuted = !S.talkMuted;
+          if (!S.talkMuted && S.liveScheduled.size > 0) clearLivePlayback();
+          S.talkPhase = S.talkMuted ? 'idle' : (S.liveScheduled.size > 0 ? 'speaking' : 'listening');
+          show();
+        }
         break;
       case 'talk-listen': startTalkListen(); break;
       case 'talk-stop-mic': stopTalkMicAndSend(); break;
       case 'talk-end': endTalkSession(); break;
       case 'talk-orb':
-        if (!S.talkActive) startTalkSession();
-        else if (S.talkPhase === 'listening') stopTalkMicAndSend();
-        else if (S.talkPhase === 'idle' || S.talkPhase === 'speaking') startTalkListen();
+        if (!S.talkActive || S.liveState === 'off') {
+          startTalkSession();
+        } else if (S.liveState === 'connected') {
+          if (S.liveScheduled.size > 0) {
+            clearLivePlayback();
+            S.talkMuted = false;
+            S.talkPhase = 'listening';
+          } else {
+            S.talkMuted = !S.talkMuted;
+            S.talkPhase = S.talkMuted ? 'idle' : 'listening';
+          }
+          show();
+        } else if (S.talkPhase === 'listening') {
+          stopTalkMicAndSend();
+        } else if (S.talkPhase === 'idle' || S.talkPhase === 'speaking') {
+          startTalkListen();
+        }
         break;
       case 'talk-replay': {
         const last = [...S.talkTurns].reverse().find(t => t.role === 'assistant');
@@ -1414,13 +1827,20 @@ export async function pageEnglish(params = {}) {
       show();
     } else if (el.dataset.enChange === 'talkScenario') {
       S.talkScenario = el.value;
+      if (S.liveWs?.readyState === WebSocket.OPEN) {
+        try { S.liveWs.send(JSON.stringify({ type: 'updateConfig', level: S.talkLevel, scenario: S.talkScenario })); } catch { /* yok say */ }
+      }
       show();
     } else if (el.dataset.enChange === 'talkLevel') {
       S.talkLevel = el.value;
+      if (S.liveWs?.readyState === WebSocket.OPEN) {
+        try { S.liveWs.send(JSON.stringify({ type: 'updateConfig', level: S.talkLevel, scenario: S.talkScenario })); } catch { /* yok say */ }
+      }
       show();
     } else if (el.dataset.enChange === 'talkVoice') {
       S.talkVoice = el.value;
-      show();
+      if (S.liveState === 'connected') startLiveSession();
+      else show();
     }
   };
 

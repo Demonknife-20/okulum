@@ -39,7 +39,7 @@ const homeView = (announcements = [], schools = []) => {
       <div class="announce-grid" data-school-list>${schools.map(school => `
         <a class="role-card school-link" data-school-entry data-search="${esc(`${school.name} ${school.city}`.toLocaleLowerCase('tr-TR'))}" href="${esc(school.url || `/${encodeURIComponent(school.slug)}/`)}">
           <div class="role-card-top">
-            <span class="role-tag green">${esc(school.city || 'Okulum')}</span>
+            <span class="role-kicker green">${esc(school.city || 'Okulum')}</span>
             <span class="role-card-ico" aria-hidden="true">${icon('school')}</span>
           </div>
           <h3>${esc(school.name)}</h3>
@@ -64,7 +64,7 @@ const homeView = (announcements = [], schools = []) => {
     <div class="hero-cards" aria-label="Rol alanları">
       <article class="role-card">
         <div class="role-card-top">
-          <span class="role-tag coral">Müdür</span>
+          <span class="role-kicker coral">01 · Müdür</span>
           <span class="role-card-ico" aria-hidden="true">${icon('school')}</span>
         </div>
         <h3>Okulu yönetin</h3>
@@ -72,7 +72,7 @@ const homeView = (announcements = [], schools = []) => {
       </article>
       <article class="role-card">
         <div class="role-card-top">
-          <span class="role-tag green">Öğretmen</span>
+          <span class="role-kicker green">02 · Öğretmen</span>
           <span class="role-card-ico" aria-hidden="true">${icon('quiz')}</span>
         </div>
         <h3>Dersinizi takip edin</h3>
@@ -80,7 +80,7 @@ const homeView = (announcements = [], schools = []) => {
       </article>
       <article class="role-card">
         <div class="role-card-top">
-          <span class="role-tag blue">Öğrenci</span>
+          <span class="role-kicker blue">03 · Öğrenci</span>
           <span class="role-card-ico" aria-hidden="true">${icon('spark')}</span>
         </div>
         <h3>Öğrenin ve teslim edin</h3>
@@ -88,7 +88,7 @@ const homeView = (announcements = [], schools = []) => {
       </article>
       <article class="role-card">
         <div class="role-card-top">
-          <span class="role-tag amber">Veli</span>
+          <span class="role-kicker amber">04 · Veli</span>
           <span class="role-card-ico" aria-hidden="true">${icon('user')}</span>
         </div>
         <h3>Gelişimi izleyin</h3>
@@ -97,9 +97,16 @@ const homeView = (announcements = [], schools = []) => {
     </div>
   </section>
 
+  <section class="hero-strip" aria-label="Platform özeti">
+    <div class="hero-strip-item"><strong>4 rol</strong><span>Müdür, öğretmen, öğrenci ve veli ekranları</span></div>
+    <div class="hero-strip-item"><strong>8 laboratuvar</strong><span>3D Kimya, Fizik, Matematik, Biyoloji ve Topoğrafya</span></div>
+    <div class="hero-strip-item"><strong>55 dünya dili</strong><span>Sınıf düzeyine uyarlı üniteler ve sesli AI pratik</span></div>
+    <div class="hero-strip-item"><strong>Ücretsiz erişim</strong><span>Reklamsız, okul bazlı ayrıştırılmış veri mimarisi</span></div>
+  </section>
+
   <section class="cap-bento" aria-label="Temel yetenekler">
     <div class="cap-head">
-      <p class="eyebrow">Neler içerir?</p>
+      <p class="eyebrow">Neler içerir</p>
       <h2>Okul işleyişi ve uygulamalı dersler bir arada</h2>
     </div>
     <div class="cap-grid">
@@ -109,7 +116,9 @@ const homeView = (announcements = [], schools = []) => {
         <p>Dosyalı ödev teslimi, otomatik puanlanan çoktan seçmeli ve açık uçlu sınavlar, 30 günlük devam grafikleri, ders programı, takvim ve KVKK uyumlu veri ayrımı.</p>
         <div class="cap-meta">
           <span>Rol bazlı yetki</span>
+          <span aria-hidden="true">·</span>
           <span>Otomatik devam uyarısı</span>
+          <span aria-hidden="true">·</span>
           <span>PDF karne ve rapor</span>
         </div>
       </article>
@@ -129,7 +138,9 @@ const homeView = (announcements = [], schools = []) => {
         <p>Sınıf içi canlı bilgi yarışmaları, Padlet düzeninde duvar/akış panoları, pansiyon izin defteri ve öğretmen-veli-öğrenci mesajlaşması tek kabukta çalışır.</p>
         <div class="cap-meta">
           <span>Canlı pin yarışması</span>
+          <span aria-hidden="true">·</span>
           <span>Yorum moderasyonu</span>
+          <span aria-hidden="true">·</span>
           <span>Çift doğrulamalı güvenlik</span>
         </div>
       </article>

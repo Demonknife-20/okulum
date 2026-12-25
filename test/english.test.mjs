@@ -112,13 +112,34 @@ test('database schema and API routes include English progress, language voice ta
   const mig = fs.readFileSync(path.join(root, 'src/migrations/0021_english_progress.sql'), 'utf8');
   const api = fs.readFileSync(path.join(root, 'src/api.js'), 'utf8');
   const langtalk = fs.readFileSync(path.join(root, 'src/langtalk.js'), 'utf8');
+  const srv = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
   assert.match(schema, /create table if not exists english_progress/i);
   assert.match(mig, /create table if not exists english_progress/i);
   assert.match(api, /on\('GET', '\/api\/english\/progress'/);
   assert.match(api, /on\('POST', '\/api\/english\/progress'/);
   assert.match(api, /on\('POST', '\/api\/ai\/language-talk'/);
+  assert.match(api, /authorizeLiveTalkUpgrade/);
   assert.match(api, /resolveStudentClassId/);
   assert.match(langtalk, /gemini-4-hydrogen/);
   assert.match(langtalk, /gemini-3\.8-flash-lite-tts/);
+  assert.match(langtalk, /gemini-4-live/);
+  assert.match(langtalk, /apiVersion:\s*'v1beta'/);
   assert.match(langtalk, /interactions\.create/);
+  assert.match(langtalk, /createLiveLanguageSession/);
+  assert.match(srv, /\/api\\\/ai\\\/language-live/);
+  assert.match(srv, /connect-src 'self' ws: wss:/);
+});
+
+test('langtalk Live instruction & error mapping helpers work reliably', async () => {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const lt = require('../src/langtalk.js');
+  const instr = lt.buildLiveSystemInstruction({ langName: 'Almanca', langNative: 'Deutsch', level: 'B1', scenario: 'cafe' });
+  assert.match(instr, /Almanca/);
+  assert.match(instr, /B1-B2/);
+  assert.match(instr, /Kafe ve restoran/);
+  const greet = lt.buildGreetingTurnPrompt({ langName: 'Fransızca', level: 'A1', scenario: 'travel' });
+  assert.match(greet, /Fransızca/);
+  assert.equal(lt.mapSdkError({ status: 429 }).status, 429);
+  assert.equal(lt.mapSdkError({ status: 401 }).status, 503);
 });

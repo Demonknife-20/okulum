@@ -2,10 +2,14 @@ const http = require('node:http');
 const crypto = require('crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { WebSocketServer } = require('ws');
 const { q, pool, withTenant, hasDatabase, activateMockFallback, isMock } = require('./src/db');
 const storage = require('./src/storage');
-const { handleApi, toHttpError, HttpError } = require('./src/api');
-const { createLimiter } = require('./src/security');
+const { handleApi, toHttpError, HttpError, authorizeLiveTalkUpgrade } = require('./src/api');
+const sec = require('./src/security');
+const { createLimiter } = sec;
+const ai = require('./src/ai');
+const langtalk = require('./src/langtalk');
 const seo = require('./src/seo');
 const tenancy = require('./src/tenancy');
 const platform = require('./src/platform');
@@ -67,7 +71,7 @@ const SECURITY = {
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Content-Security-Policy': [
     "default-src 'self'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data:", "media-src 'self' blob: data:", "connect-src 'self'",
+    "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data:", "media-src 'self' blob: data:", "connect-src 'self' ws: wss:",
     "object-src 'none'", "base-uri 'none'", "form-action 'self'", FRAME_ANCESTORS,
   ].join('; '),
 };
@@ -381,6 +385,238 @@ const server = http.createServer(async (req, res) => {
     if (mapped) return send(res, mapped.status, { error: mapped.message });
     console.error(new Date().toISOString(), `[${requestId}]`, req.method, url.pathname, error);
     return send(res, 500, { error: 'Beklenmeyen bir hata oluştu.', requestId });
+  }
+});
+
+// ---------- Gerçek Zamanlı Sesli AI Konuşma WebSocket Köprüsü (/api/ai/language-live) ----------
+const liveWss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
+
+function sendWsJson(ws, payload) {
+  if (ws.readyState === 1) {
+    try { ws.send(JSON.stringify(payload)); } catch { /* kapalı soket */ }
+  }
+}
+
+async function handleLiveLanguageWs(clientWs, req, url, tenantSchema) {
+  let liveSession = null;
+  let closed = false;
+  let alive = true;
+
+  const langName = String(url.searchParams.get('langName') || 'İngilizce').slice(0, 60);
+  const langNative = String(url.searchParams.get('langNative') || langName).slice(0, 60);
+  let activeLevel = ['A1', 'B1', 'C1'].includes(url.searchParams.get('level')) ? url.searchParams.get('level') : 'A1';
+  let activeScenario = langtalk.SCENARIOS[url.searchParams.get('scenario')] ? url.searchParams.get('scenario') : 'free';
+  const voice = langtalk.VOICES.has(url.searchParams.get('voice')) ? url.searchParams.get('voice') : 'Kore';
+  const autoGreet = url.searchParams.get('greet') !== '0';
+
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    clearInterval(pingTimer);
+    try { liveSession?.close?.(); } catch { /* yok say */ }
+    liveSession = null;
+  };
+
+  const pingTimer = setInterval(() => {
+    if (closed || clientWs.readyState !== 1) return;
+    if (!alive) {
+      cleanup();
+      try { clientWs.terminate(); } catch { /* yok say */ }
+      return;
+    }
+    alive = false;
+    try { clientWs.ping(); } catch { /* yok say */ }
+  }, 25_000);
+  pingTimer.unref?.();
+
+  clientWs.on('pong', () => { alive = true; });
+  clientWs.on('close', cleanup);
+  clientWs.on('error', cleanup);
+
+  try {
+    await withTenant(tenantSchema || 'public', () => authorizeLiveTalkUpgrade({ req }));
+  } catch (err) {
+    const mapped = toHttpError(err) || (err instanceof ai.AiError ? { status: err.status, message: err.message } : null);
+    sendWsJson(clientWs, { type: 'error', status: mapped?.status || 403, message: mapped?.message || 'Sesli AI oturumu doğrulanamadı.' });
+    cleanup();
+    try { clientWs.close(4003, 'Auth failed'); } catch { /* yok say */ }
+    return;
+  }
+  if (closed) return;
+
+  try {
+    liveSession = await langtalk.createLiveLanguageSession({
+      langName,
+      langNative,
+      level: activeLevel,
+      scenario: activeScenario,
+      voice,
+      onMessage: message => {
+        if (closed) return;
+        const sc = message?.serverContent;
+        if (!sc) return;
+        if (sc.inputTranscription?.text) {
+          sendWsJson(clientWs, { type: 'inputTranscript', text: sc.inputTranscription.text });
+        }
+        if (sc.outputTranscription?.text) {
+          sendWsJson(clientWs, { type: 'outputTranscript', text: sc.outputTranscription.text });
+        }
+        for (const part of sc.modelTurn?.parts || []) {
+          if (part?.inlineData?.data) {
+            sendWsJson(clientWs, { type: 'audio', data: part.inlineData.data });
+          }
+        }
+        if (sc.interrupted) {
+          sendWsJson(clientWs, { type: 'interrupted' });
+        }
+        if (sc.turnComplete) {
+          sendWsJson(clientWs, { type: 'turnComplete' });
+        }
+      },
+      onError: err => {
+        if (closed) return;
+        console.error('Gemini Live oturum hatası:', err?.message || err);
+        const mapped = langtalk.mapSdkError(err);
+        sendWsJson(clientWs, { type: 'error', status: mapped.status, message: mapped.message });
+      },
+      onClose: ev => {
+        if (closed) return;
+        const code = Number(ev?.code || 1000);
+        if (code !== 1000 && code !== 1001) {
+          sendWsJson(clientWs, { type: 'error', status: 502, message: 'Canlı ses bağlantısı sonlandı. Tekrar bağlanabilirsin.' });
+        }
+        cleanup();
+        try { clientWs.close(1000); } catch { /* yok say */ }
+      },
+    });
+  } catch (err) {
+    console.error('Gemini Live bağlantı kurulamadı:', err?.message || err);
+    const mapped = langtalk.mapSdkError(err);
+    sendWsJson(clientWs, { type: 'error', status: mapped.status, message: mapped.message });
+    cleanup();
+    try { clientWs.close(4502, 'Upstream error'); } catch { /* yok say */ }
+    return;
+  }
+
+  if (closed) {
+    try { liveSession?.close?.(); } catch { /* yok say */ }
+    return;
+  }
+
+  sendWsJson(clientWs, { type: 'ready', model: langtalk.LIVE_MODEL });
+
+  if (autoGreet) {
+    try {
+      const prompt = langtalk.buildGreetingTurnPrompt({ langName, level: activeLevel, scenario: activeScenario });
+      liveSession.sendClientContent({
+        turns: [{ role: 'user', parts: [{ text: prompt }] }],
+        turnComplete: true,
+      });
+    } catch { /* ses akışı doğrudan devam eder */ }
+  }
+
+  clientWs.on('message', raw => {
+    if (closed || !liveSession) return;
+    let msg;
+    try {
+      msg = JSON.parse(raw.toString('utf8'));
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'audio' && typeof msg.data === 'string' && msg.data.length > 0 && msg.data.length < 262_144) {
+      try {
+        liveSession.sendRealtimeInput({
+          audio: { data: msg.data, mimeType: 'audio/pcm;rate=16000' },
+        });
+      } catch { /* oturum kapanıyorsa yok say */ }
+    } else if (msg.type === 'text' && typeof msg.text === 'string') {
+      const text = msg.text.trim().slice(0, 1500);
+      if (!text) return;
+      if (ai.isInjection(text)) {
+        sendWsJson(clientWs, { type: 'error', status: 400, message: 'Lütfen yalnızca hedef dil pratiğiyle ilgili cümleler gönderin.' });
+        return;
+      }
+      const clean = sec.redact(text);
+      try {
+        liveSession.sendClientContent({
+          turns: [{ role: 'user', parts: [{ text: clean }] }],
+          turnComplete: true,
+        });
+      } catch { /* yok say */ }
+    } else if (msg.type === 'greet') {
+      try {
+        const prompt = langtalk.buildGreetingTurnPrompt({ langName, level: activeLevel, scenario: activeScenario });
+        liveSession.sendClientContent({
+          turns: [{ role: 'user', parts: [{ text: prompt }] }],
+          turnComplete: true,
+        });
+      } catch { /* yok say */ }
+    } else if (msg.type === 'updateConfig') {
+      if (['A1', 'B1', 'C1'].includes(msg.level)) activeLevel = msg.level;
+      if (langtalk.SCENARIOS[msg.scenario]) activeScenario = msg.scenario;
+      try {
+        liveSession.sendContextUpdate?.({
+          systemInstruction: langtalk.buildLiveSystemInstruction({ langName, langNative, level: activeLevel, scenario: activeScenario }),
+        });
+      } catch { /* eski SDK sürümünde yoksay */ }
+    }
+  });
+}
+
+server.on('upgrade', async (req, socket, head) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const tenantWs = url.pathname.match(/^\/([a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9]))\/api\/ai\/language-live$/);
+    const isRootWs = url.pathname === '/api/ai/language-live';
+    if (!tenantWs && !isRootWs) {
+      socket.destroy();
+      return;
+    }
+    const key0 = clientKey(req);
+    if (isBanned(key0) || BOT_UA.test(req.headers['user-agent'] || '') || !sameOrigin(req)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    if (!dbReady) {
+      socket.write('HTTP/1.1 503 Service Unavailable\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    let tenantSchema = 'public';
+    if (tenantWs) {
+      const school = await tenancy.findSchoolBySlug(tenantWs[1]);
+      if (!school) {
+        socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      tenantSchema = school.schema_name;
+    } else {
+      const { rows } = await pool.query('select schema_name from platform.schools');
+      if (rows.length > 1) {
+        socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      tenantSchema = rows[0]?.schema_name || 'public';
+    }
+    const hasSession = Boolean(req.headers.cookie && req.headers.cookie.includes('okulum_session='));
+    const sessionKey = req.headers.cookie
+      ? `s:${crypto.createHash('sha256').update(req.headers.cookie).digest('hex').slice(0, 32)}`
+      : key0;
+    if (!hasSession || IP_BACKSTOP(key0) || API_LIMIT(sessionKey)) {
+      socket.write(hasSession ? 'HTTP/1.1 429 Too Many Requests\r\n\r\n' : 'HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    liveWss.handleUpgrade(req, socket, head, clientWs => {
+      handleLiveLanguageWs(clientWs, req, url, tenantSchema);
+    });
+  } catch (err) {
+    console.error(new Date().toISOString(), 'WebSocket yükseltme hatası', err);
+    try { socket.destroy(); } catch { /* yok say */ }
   }
 });
 

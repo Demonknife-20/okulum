@@ -2056,13 +2056,34 @@ on('POST', '/api/ai/chat', async ({ body, user }) => {
   return ok({ conversationId, reply, redacted: p.redacted });
 });
 
-// Dil Laboratuvarı sesli AI konuşma partneri (Piple tarzı sesli pratik)
-on('POST', '/api/ai/language-talk', async ({ body, user }) => {
+async function assertAiLanguageAccess(user) {
   if (!ai.enabled()) fail(503, 'Sesli AI konuşma partneri henüz etkin değil. Ayarlar > Secrets panelinden Gemini API anahtarını tanımlayın.');
   const { rowCount: accepted } = await q('select 1 from ai_consents where user_id = $1 and version = $2 and withdrawn_at is null', [user.id, ai.NOTICE_VERSION]);
   if (!accepted) fail(403, 'Sesli AI partnerini kullanmadan önce kullanım bildirimini kabul etmelisiniz.');
 
+  const { rows: [usage] } = await q('select used from ai_usage where user_id = $1 and day = current_date', [user.id]);
+  if ((usage?.used ?? 0) >= ai.DAILY_LIMIT) fail(429, `Bugünkü ${ai.DAILY_LIMIT} yapay zekâ hakkınızı kullandınız. Yarın tekrar deneyin.`);
+  const { rows: [all] } = await q('select coalesce(sum(used), 0)::int as n from ai_usage where day = current_date');
+  if (all.n >= ai.GLOBAL_DAILY) fail(429, 'Asistan bugün çok yoğun. Lütfen yarın tekrar deneyin.');
+  const month = await ai.monthUsed(user.id);
+  if (month.user >= ai.MONTHLY_LIMIT_USER) fail(429, `Bu ayki ${ai.MONTHLY_LIMIT_USER} yapay zekâ hakkınızı kullandınız.`);
+  if (month.global >= ai.MONTHLY_LIMIT) fail(429, 'Bu ay okul genelinde asistan kotası doldu. Yöneticinizle konuşun.');
+}
+
+async function authorizeLiveTalkUpgrade({ req }) {
+  const user = await currentUser(req);
+  if (!user) fail(401, 'Devam etmek için giriş yapmalısın.');
+  await assertAiLanguageAccess(user);
+  await aiSpend(user.id);
+  return { user };
+}
+
+// Dil Laboratuvarı sesli AI konuşma partneri (Piple / yedek HTTP turu)
+on('POST', '/api/ai/language-talk', async ({ body, user }) => {
+  await assertAiLanguageAccess(user);
+
   const startGreeting = body.startGreeting === true;
+  const skipTts = body.skipTts === true;
   const rawMessage = String(body.message ?? '').trim();
   const audioBase64 = String(body.audioBase64 ?? '').trim();
   const audioMime = String(body.audioMime ?? 'audio/webm').slice(0, 60);
@@ -2080,14 +2101,6 @@ on('POST', '/api/ai/language-talk', async ({ body, user }) => {
       audioMime: null,
     });
   }
-
-  const { rows: [usage] } = await q('select used from ai_usage where user_id = $1 and day = current_date', [user.id]);
-  if ((usage?.used ?? 0) >= ai.DAILY_LIMIT) fail(429, `Bugünkü ${ai.DAILY_LIMIT} yapay zekâ hakkınızı kullandınız. Yarın tekrar deneyin.`);
-  const { rows: [all] } = await q('select coalesce(sum(used), 0)::int as n from ai_usage where day = current_date');
-  if (all.n >= ai.GLOBAL_DAILY) fail(429, 'Asistan bugün çok yoğun. Lütfen yarın tekrar deneyin.');
-  const month = await ai.monthUsed(user.id);
-  if (month.user >= ai.MONTHLY_LIMIT_USER) fail(429, `Bu ayki ${ai.MONTHLY_LIMIT_USER} yapay zekâ hakkınızı kullandınız.`);
-  if (month.global >= ai.MONTHLY_LIMIT) fail(429, 'Bu ay okul genelinde asistan kotası doldu. Yöneticinizle konuşun.');
 
   const langtalk = require('./langtalk');
   const langCode = String(body.langCode || 'en').slice(0, 12);
@@ -2119,6 +2132,7 @@ on('POST', '/api/ai/language-talk', async ({ body, user }) => {
       audioMime,
       history,
       startGreeting,
+      skipTts,
     });
     return ok(out);
   } catch (error) {
@@ -4087,4 +4101,4 @@ function toHttpError(error) {
   }
 }
 
-module.exports = { handleApi, toHttpError, HttpError, startDigestSchedule, startReminderSchedule };
+module.exports = { handleApi, toHttpError, HttpError, startDigestSchedule, startReminderSchedule, authorizeLiveTalkUpgrade };
