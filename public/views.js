@@ -1262,17 +1262,18 @@ async function pagePanolar(params) {
   const { boards } = await api(`/boards?${query}`);
   const role = state.me.role;
   const canCreate = role === 'principal' || (role === 'teacher' && state.teaching.length > 0);
-  const cards = boards.map(b => `
-    <a class="board-card ${b.scope}" href="#/pano?id=${esc(b.id)}">
+  const cards = boards.map(b => {
+    const flags = [b.assignedOnly ? 'Atamalı' : '', b.moderated ? 'Onaylı' : ''].filter(Boolean).join(' · ');
+    return `<a class="board-card ${b.scope}" href="#/pano?id=${esc(b.id)}">
       <div class="board-card-top">
-        ${badge(scopeLabel(b.scope), b.scope === 'school' ? 'brand' : 'ok')}
-        ${b.assignedOnly ? badge('Atamalı', 'warn') : ''}${b.moderated ? badge('Onaylı', 'brand') : ''}
-        ${b.className ? `<span class="muted small">${esc(b.className)}</span>` : ''}
+        <span class="board-scope ${b.scope === 'school' ? 'is-school' : 'is-class'}">${esc(scopeLabel(b.scope))}${b.className ? ` · ${esc(b.className)}` : ''}</span>
+        ${flags ? `<span class="board-flags">${esc(flags)}</span>` : ''}
       </div>
       <p class="pin-title">${esc(b.title)}</p>
       <p class="muted small">${esc(b.description || '')}</p>
       <footer class="board-card-foot"><span>${b.noteCount} not</span><span>${esc(b.createdBy || '')}</span></footer>
-    </a>`).join('');
+    </a>`;
+  }).join('');
   const filter = `<form class="search-form" data-form="board-search" role="search">
       <select name="scope" aria-label="Pano türü">
         ${[['all', 'Tüm panolar'], ['class', 'Sınıf panoları'], ['school', 'Okul panoları']]
@@ -2275,41 +2276,145 @@ CHANGES.childSwitch = el => setQuery('cocuklar', { id: el.value });
 
 // ---------- Sınavlar (öğretmen) ve Sınavlarım (öğrenci) ----------
 const QUIZ_STATE = { 'yakında': 'Yakında', 'açık': 'Açık', 'kapandı': 'Kapandı' };
+
+function fmtDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '—';
+  const s = Math.round(seconds);
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (!m) return `${rem} sn`;
+  return rem ? `${m} dk ${rem} sn` : `${m} dk`;
+}
+
 async function pageSinavlar() {
   const { quizzes } = await api('/quizzes');
   const role = state.me.role;
   if (role === 'student') {
+    const doneQuizzes = quizzes.filter(z => z.mine?.submittedAt);
+    const openQuizzes = quizzes.filter(z => z.state === 'açık' && !z.mine?.submittedAt);
+    const percents = doneQuizzes
+      .filter(z => z.mine?.maxScore && z.mine.score !== null && z.mine.score !== undefined)
+      .map(z => Math.round((z.mine.score / z.mine.maxScore) * 100));
+    const avgPct = percents.length ? Math.round(percents.reduce((x, y) => x + y, 0) / percents.length) : null;
+    const bestPct = percents.length ? Math.max(...percents) : null;
+
+    const perfItems = doneQuizzes
+      .filter(z => z.mine?.maxScore && z.mine.score !== null && z.mine.score !== undefined)
+      .slice(0, 6)
+      .map(z => ({
+        id: z.id,
+        title: z.title,
+        subjectName: z.subjectName,
+        myPercent: Math.round((z.mine.score / z.mine.maxScore) * 100),
+        classAverage: z.averagePercent ?? null,
+        isCurrent: false,
+      }));
+
     const cards = quizzes.map(z => {
-      const done = z.mine?.submittedAt;
-      return `<article class="card-item">
-        <header class="card-head"><div><h3>${esc(z.title)}</h3><small class="muted">${esc(z.subjectName)} · ${z.timeLimitMinutes} dakika</small></div>
-          ${badge(QUIZ_STATE[z.state] || z.state, z.state === 'açık' ? 'ok' : z.state === 'kapandı' ? 'neutral' : 'warn')}</header>
+      const done = Boolean(z.mine?.submittedAt);
+      const filterGroup = done ? 'done' : z.state === 'açık' ? 'open' : 'closed';
+      const myPct = done && z.mine?.maxScore && z.mine.score !== null && z.mine.score !== undefined
+        ? Math.round((z.mine.score / z.mine.maxScore) * 100)
+        : null;
+      const peerNote = done && z.averagePercent !== null && z.averagePercent !== undefined
+        ? ` · Sınıf ort. %${z.averagePercent}`
+        : '';
+      return `<article class="card-item" data-quiz-card data-qgroup="${filterGroup}">
+        <header class="card-head"><div><h3>${esc(z.title)}</h3><small class="muted">${esc(z.subjectName)} · ${z.questionCount} soru · ${z.timeLimitMinutes} dakika</small></div>
+          ${badge(done ? 'Tamamlandı' : (QUIZ_STATE[z.state] || z.state), done ? 'ok' : z.state === 'açık' ? 'ok' : z.state === 'kapandı' ? 'neutral' : 'warn')}</header>
         <p class="small muted">Kapanış: ${esc(fmtDate(z.closesAt))}</p>
-        ${done ? `<p class="feedback"><strong>Puanınız:</strong> ${z.mine.score} / ${z.mine.maxScore}</p>` : ''}
-        <footer class="card-actions"><a class="btn ${z.state === 'açık' && !done ? 'primary' : 'ghost'} sm" href="#/sinav?id=${esc(z.id)}">${done ? 'Sonucu gör' : z.state === 'açık' ? 'Sınava gir' : 'Ayrıntı'}</a></footer>
+        ${done ? `<div class="feedback"><strong>Puanınız:</strong> ${z.mine.score !== null && z.mine.score !== undefined ? `${z.mine.score} / ${z.mine.maxScore}${myPct !== null ? ` (%${myPct})` : ''}${peerNote}` : 'Değerlendiriliyor'}</div>` : ''}
+        <footer class="card-actions"><a class="btn ${z.state === 'açık' && !done ? 'primary' : 'ghost'} sm" href="#/sinav?id=${esc(z.id)}">${done ? 'Soru analizi ve sonuç' : z.state === 'açık' ? 'Sınava gir' : 'Ayrıntı'}</a></footer>
       </article>`;
     }).join('');
-    return { html: `${head('Sınavlarım', 'Açık sınavlara girin. Süre dolunca cevaplarınız otomatik gönderilir.')}
-      ${quizzes.length ? `<div class="cards">${cards}</div>` : empty('Sınav yok', 'Öğretmeniniz sınav yayınladığında burada görünür.')}` };
+
+    const summaryPanel = perfItems.length
+      ? panel(
+          'Tamamlanan sınavlar · Karşılaştırmalı başarı',
+          `${perfItems.length} tamamlanan test · Senin puanın ve sınıf ortalaması`,
+          `<div class="pad stack">${quizComparativeChartSvg(perfItems, 'student', null, true)}</div>`,
+        )
+      : '';
+
+    const toolbar = quizzes.length ? `<div class="toolbar quiz-list-toolbar">
+      <div class="seg-tabs" role="tablist" aria-label="Sınav durumu filtresi">
+        <button type="button" class="seg-tab on" data-action="sinavlar-filter" data-filter="all">Tümü (${quizzes.length})</button>
+        <button type="button" class="seg-tab" data-action="sinavlar-filter" data-filter="done">Tamamlanan (${doneQuizzes.length})</button>
+        <button type="button" class="seg-tab" data-action="sinavlar-filter" data-filter="open">Açık (${openQuizzes.length})</button>
+      </div>
+    </div>` : '';
+
+    return { html: `${head('Sınavlarım', 'Açık sınavlara girin, tamamlanan testlerin soru analizlerini ve karşılaştırmalı başarı istatistiklerini inceleyin.')}
+      <div class="stats stats-4">
+        ${stat('Tamamlanan', `${doneQuizzes.length} / ${quizzes.length}`, 'Teslim edilen sınav ve test', 'check', 'ok')}
+        ${stat('Başarı ortalaması', avgPct === null ? '—' : `%${avgPct}`, 'Tamamlanan sınavlarda', 'chart')}
+        ${stat('En yüksek puan', bestPct === null ? '—' : `%${bestPct}`, 'Kişisel en iyi skor', 'star')}
+        ${stat('Açık sınav', openQuizzes.length, 'Şu an çözülebilir', 'bolt', openQuizzes.length ? 'attention' : '')}
+      </div>
+      ${summaryPanel}
+      ${toolbar}
+      ${quizzes.length ? `<div class="cards" id="quizCardsList">${cards}</div>` : empty('Sınav yok', 'Öğretmeniniz sınav yayınladığında burada görünür.')}` };
   }
+
   const canCreate = role === 'teacher' && state.teaching.length > 0;
-  const rows = quizzes.map(z => `<tr>
-    <td><strong>${esc(z.title)}</strong><small class="cell-note">${z.questionCount} soru · ${z.timeLimitMinutes} dk</small></td>
-    <td>${esc(z.className)}<small class="cell-note">${esc(z.subjectName)}</small></td>
-    <td>${esc(fmtDate(z.opensAt))}<small class="cell-note">kapanış ${esc(fmtDate(z.closesAt))}</small></td>
-    <td>${z.published ? badge(QUIZ_STATE[z.state] || z.state, z.state === 'açık' ? 'ok' : 'warn') : badge('Taslak')}</td>
-    <td>${z.submittedCount}</td>
-    <td class="row-actions">
-      <a class="btn ghost sm" href="#/sinav?id=${esc(z.id)}">Sonuçlar</a>${canCreate && z.published ? `<button class="btn ghost sm" type="button" data-action="live-create" data-id="${esc(z.id)}">Canlı başlat</button>` : ''}
-      ${canCreate ? `<button class="btn ghost sm" type="button" data-action="quiz-toggle" data-id="${esc(z.id)}" data-published="${z.published}">${z.published ? 'Gizle' : 'Yayınla'}</button>
-        <button class="icon-btn sm" type="button" data-action="quiz-delete" data-id="${esc(z.id)}" aria-label="Sınavı sil">${icon('trash')}</button>` : ''}
-    </td></tr>`).join('');
-  return { html: `${head('Sınavlar', 'Çoktan seçmeli sınavlar hazırlayın, süre ve zaman aralığı belirleyin. Sonuçlar otomatik hesaplanır.',
+  const completedQuizzes = quizzes.filter(z => z.submittedCount > 0 || z.state === 'kapandı');
+  const withAvg = quizzes.filter(z => z.submittedCount > 0 && z.averagePercent !== null && z.averagePercent !== undefined);
+  const overallAvg = withAvg.length ? Math.round(withAvg.reduce((s, z) => s + z.averagePercent, 0) / withAvg.length) : null;
+  const totalSubmissions = quizzes.reduce((s, z) => s + (z.submittedCount || 0), 0);
+  const openCount = quizzes.filter(z => z.published && z.state === 'açık').length;
+
+  const compareBars = withAvg.slice(0, 8).map(z => ({
+    label: `${z.title} · ${z.className} (${z.submittedCount})`,
+    value: z.averagePercent,
+  }));
+
+  const rows = quizzes.map(z => {
+    const isCompleted = z.submittedCount > 0 || z.state === 'kapandı';
+    const filterGroup = isCompleted ? 'done' : (z.published && z.state === 'açık') ? 'open' : 'other';
+    return `<tr data-quiz-row data-qgroup="${filterGroup}">
+      <td><strong>${esc(z.title)}</strong><small class="cell-note">${z.questionCount} soru · ${z.timeLimitMinutes} dk</small></td>
+      <td>${esc(z.className)}<small class="cell-note">${esc(z.subjectName)}</small></td>
+      <td>${esc(fmtDate(z.opensAt))}<small class="cell-note">kapanış ${esc(fmtDate(z.closesAt))}</small></td>
+      <td>${z.published ? badge(QUIZ_STATE[z.state] || z.state, z.state === 'açık' ? 'ok' : z.state === 'kapandı' ? 'neutral' : 'warn') : badge('Taslak')}</td>
+      <td><strong>${z.submittedCount}</strong>${z.averagePercent !== null && z.averagePercent !== undefined ? `<small class="cell-note">Ort. %${z.averagePercent}</small>` : ''}</td>
+      <td class="row-actions">
+        <a class="btn ${z.submittedCount > 0 ? 'primary' : 'ghost'} sm" href="#/sinav?id=${esc(z.id)}">${z.submittedCount > 0 ? 'Analiz ve istatistik' : 'Sonuçlar'}</a>${canCreate && z.published ? `<button class="btn ghost sm" type="button" data-action="live-create" data-id="${esc(z.id)}">Canlı başlat</button>` : ''}
+        ${canCreate ? `<button class="btn ghost sm" type="button" data-action="quiz-toggle" data-id="${esc(z.id)}" data-published="${z.published}">${z.published ? 'Gizle' : 'Yayınla'}</button>
+          <button class="icon-btn sm" type="button" data-action="quiz-delete" data-id="${esc(z.id)}" aria-label="Sınavı sil">${icon('trash')}</button>` : ''}
+      </td></tr>`;
+  }).join('');
+
+  return { html: `${head('Sınavlar', 'Çoktan seçmeli ve açık uçlu sınavlar hazırlayın; tamamlanan testlerin soru analizlerini ve sınıf istatistiklerini inceleyin.',
       canCreate ? `<button class="btn primary" type="button" data-action="quiz-new">${icon('plus')}<span>Yeni sınav</span></button>` : '')}
-    <section class="panel">${quizzes.length
-      ? `<div class="table-wrap"><table class="table"><thead><tr><th>Sınav</th><th>Sınıf · Ders</th><th>Zaman aralığı</th><th>Durum</th><th>Teslim</th><th><span class="sr-only">İşlemler</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : empty('Henüz sınav yok', canCreate ? 'İlk sınavınızı oluşturarak başlayın.' : 'Sınıfınız için sınav hazırlandığında burada görünür.')}</section>` };
+    <div class="stats stats-4">
+      ${stat('Tamamlanan / teslimli', completedQuizzes.length, `Toplam ${quizzes.length} sınavdan`, 'check', 'ok')}
+      ${stat('Genel ortalama', overallAvg === null ? '—' : `%${overallAvg}`, 'Teslim alan sınavlarda', 'chart')}
+      ${stat('Toplam katılım', totalSubmissions, 'Tüm sınavlardaki teslim', 'users')}
+      ${stat('Açık sınav', openCount, 'Şu an aktif yayın', 'bolt')}
+    </div>
+    ${compareBars.length ? panel('Tamamlanan sınavlar · Sınıf ortalamaları', `${compareBars.length} sınav karşılaştırması`, `<div class="pad">${barRows(compareBars)}</div>`) : ''}
+    <section class="panel">
+      ${quizzes.length ? `<div class="toolbar">
+        <div class="seg-tabs" role="tablist" aria-label="Sınav filtresi">
+          <button type="button" class="seg-tab on" data-action="sinavlar-filter" data-filter="all">Tümü (${quizzes.length})</button>
+          <button type="button" class="seg-tab" data-action="sinavlar-filter" data-filter="done">Tamamlanan (${completedQuizzes.length})</button>
+          <button type="button" class="seg-tab" data-action="sinavlar-filter" data-filter="open">Açık (${openCount})</button>
+        </div>
+        <span class="muted small">Soru bazlı analiz ve şık dağılımı için <b>Analiz ve istatistik</b> bağlantısını açın.</span>
+      </div>` : ''}
+      ${quizzes.length
+        ? `<div class="table-wrap"><table class="table"><thead><tr><th>Sınav</th><th>Sınıf · Ders</th><th>Zaman aralığı</th><th>Durum</th><th>Teslim · Ort.</th><th><span class="sr-only">İşlemler</span></th></tr></thead><tbody id="quizTableBody">${rows}</tbody></table></div>`
+        : empty('Henüz sınav yok', canCreate ? 'İlk sınavınızı oluşturarak başlayın.' : 'Sınıfınız için sınav hazırlandığında burada görünür.')}
+    </section>` };
 }
+
+ACTIONS['sinavlar-filter'] = el => {
+  const filter = el.dataset.filter || 'all';
+  el.closest('.seg-tabs')?.querySelectorAll('.seg-tab').forEach(btn => btn.classList.toggle('on', btn === el));
+  document.querySelectorAll('[data-quiz-card], [data-quiz-row]').forEach(node => {
+    node.hidden = filter !== 'all' && node.dataset.qgroup !== filter;
+  });
+};
 
 function quizQuestionBlock() {
   const uid = Math.random().toString(36).slice(2, 8);
@@ -2718,31 +2823,593 @@ ACTIONS['quiz-bank-add'] = async () => {
   toast('Bankadan sorular eklendi');
 };
 
-// Sınav detayı: öğretmen sonuçları, öğrenci çözme ve sonuç ekranı
+// Sınav detayı: öğretmen sonuçları ve detaylı soru analizi, öğrenci çözme ve sonuç inceleme
 let quizTimer = null;
 function clearQuizTimer() { if (quizTimer) { clearInterval(quizTimer); quizTimer = null; } }
+
+let lastQuizResults = null;
+const QA_LETTERS = ['A', 'B', 'C', 'D', 'E'];
+
+function qaToneClass(rate) {
+  if (rate === null || rate === undefined) return 'is-muted';
+  if (rate >= 75) return 'is-easy';
+  if (rate >= 45) return 'is-mid';
+  return 'is-hard';
+}
+
+function qaDifficultyGroup(q) {
+  if (q.kind === 'text') return 'text';
+  if (q.correctRate === null || q.correctRate === undefined) return 'none';
+  if (q.correctRate >= 75) return 'easy';
+  if (q.correctRate >= 45) return 'mid';
+  return 'hard';
+}
+
+function qaRateDifficultyGroup(rate) {
+  if (rate === null || rate === undefined) return 'none';
+  if (rate >= 75) return 'easy';
+  if (rate >= 45) return 'mid';
+  return 'hard';
+}
+
+function quizQuestionChartSvg(items, avgLine = null, mode = 'teacher') {
+  if (!items.length) return '<p class="muted small">Grafik için soru verisi yok.</p>';
+  const count = items.length;
+  const hasAvg = avgLine !== null && avgLine !== undefined;
+  const padL = 42, padR = hasAvg ? 68 : 20, padT = 22, padB = 34;
+  const minStep = 46;
+  const idealStep = Math.max(minStep, Math.min(72, Math.floor(580 / count)));
+  const chartW = Math.max(460, padL + padR + count * idealStep);
+  const plotW = chartW - padL - padR;
+  const plotRight = padL + plotW;
+  const colStep = plotW / count;
+  const chartH = 220;
+  const plotH = chartH - padT - padB;
+  const yAt = v => padT + plotH * (1 - Math.max(0, Math.min(100, v)) / 100);
+
+  const gridLines = [0, 25, 50, 75, 100].map(val => {
+    const y = yAt(val).toFixed(1);
+    return `<line x1="${padL}" y1="${y}" x2="${plotRight}" y2="${y}" class="qa-svg-grid${val === 50 ? ' is-half' : ''}" />
+      <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" class="qa-svg-axis">%${val}</text>`;
+  }).join('');
+
+  const avgSvg = hasAvg
+    ? `<line x1="${padL}" y1="${yAt(avgLine).toFixed(1)}" x2="${plotRight}" y2="${yAt(avgLine).toFixed(1)}" class="qa-svg-avg" />
+       <text x="${plotRight + 7}" y="${(yAt(avgLine) + 4).toFixed(1)}" text-anchor="start" class="qa-svg-avg-lbl">Ort. %${avgLine}</text>`
+    : '';
+
+  const barW = Math.min(34, Math.max(20, Math.round(colStep * 0.54)));
+  const bars = items.map((item, idx) => {
+    const cx = padL + idx * colStep + colStep / 2;
+    const x = cx - barW / 2;
+    const pctVal = mode === 'student' ? item.myPercent : item.correctRate;
+    const hasVal = pctVal !== null && pctVal !== undefined;
+    const safePct = hasVal ? Math.max(0, Math.min(100, pctVal)) : 0;
+    const y = yAt(safePct);
+    const barH = Math.max(hasVal ? 3 : 2, padT + plotH - y);
+    const barTop = padT + plotH - barH;
+    const cls = mode === 'student' ? item.statusClass : qaToneClass(item.correctRate);
+    const diffAttr = mode === 'student' ? (item.diffGroup || 'none') : qaDifficultyGroup(item);
+    const statusAttr = mode === 'student' ? (item.statusGroup || '') : diffAttr;
+    const marker = mode === 'student' && item.classRate !== null && item.classRate !== undefined
+      ? `<circle cx="${cx.toFixed(1)}" cy="${yAt(item.classRate).toFixed(1)}" r="4.5" class="qa-svg-peer-dot"><title>Sınıf ortalaması: %${item.classRate}</title></circle>`
+      : '';
+    const titleTxt = mode === 'student'
+      ? `S${item.position}: ${item.statusLabel}${hasVal ? ` (%${safePct})` : ''}${item.classRate !== null && item.classRate !== undefined ? ` · Sınıf %${item.classRate}` : ''}`
+      : `S${item.position}: ${hasVal ? `%${safePct} doğru` : 'Veri yok'} · ${item.difficulty}`;
+    return `<g class="qa-svg-bar ${cls}" role="button" tabindex="0" data-action="qa-focus" data-qa-bar data-pos="${item.position}" data-group="${esc(statusAttr)}" data-diff="${esc(diffAttr)}" data-rate="${hasVal ? safePct : ''}" aria-label="${esc(titleTxt)}">
+      <title>${esc(titleTxt)}</title>
+      <rect x="${x.toFixed(1)}" y="${padT}" width="${barW}" height="${plotH}" rx="6" class="qa-svg-track" />
+      <rect x="${x.toFixed(1)}" y="${barTop.toFixed(1)}" width="${barW}" height="${barH.toFixed(1)}" rx="6" class="qa-svg-fill" />
+      <text x="${cx.toFixed(1)}" y="${Math.max(12, barTop - 5).toFixed(1)}" text-anchor="middle" class="qa-svg-val">${hasVal ? `%${safePct}` : '—'}</text>
+      <text x="${cx.toFixed(1)}" y="${chartH - 10}" text-anchor="middle" class="qa-svg-xlab">S${item.position}</text>
+      ${marker}
+    </g>`;
+  }).join('');
+
+  return `<div class="qa-chart-scroll">
+    <svg class="qa-chart-svg" viewBox="0 0 ${chartW} ${chartH}" role="img" aria-label="Soru bazlı başarı oranı grafiği">
+      ${gridLines}
+      ${bars}
+      ${avgSvg}
+    </svg>
+  </div>`;
+}
+
+function quizComparativeChartSvg(rows, mode = 'teacher', fallbackStats = null, wide = false) {
+  const isTeacherSingle = mode === 'teacher' && (!rows || rows.length <= 1) && fallbackStats;
+  if (isTeacherSingle) {
+    const metrics = [
+      { label: 'Sınıf ort.', valA: fallbackStats.average, valB: null },
+      { label: 'Medyan', valA: fallbackStats.median, valB: null },
+      { label: 'Geçme ≥%50', valA: fallbackStats.passRate, valB: null },
+      { label: 'En yüksek', valA: fallbackStats.highest, valB: null },
+    ].filter(m => m.valA !== null && m.valA !== undefined);
+    if (!metrics.length) return '<p class="muted small">Karşılaştırma için yeterli teslim verisi yok.</p>';
+    return `<div class="qa-bench-list">
+      ${metrics.map(m => `<div class="qa-bench-row">
+        <span class="qa-bench-lbl">${esc(m.label)}</span>
+        <div class="qa-bench-track"><i data-w="${m.valA}"></i></div>
+        <strong class="qa-bench-val">%${m.valA}</strong>
+      </div>`).join('')}
+      <p class="muted small">Diğer sınavlar tamamlandıkça sınavlar arası karşılaştırma burada otomatik görünür.</p>
+    </div>`;
+  }
+
+  if (!rows || !rows.length) return '<p class="muted small">Karşılaştırma için tamamlanan sınav verisi bulunamadı.</p>';
+  const items = rows.slice(0, 6);
+  const count = items.length;
+  const padL = 42, padR = 16, padT = 22, padB = 42;
+  const minStep = wide ? 120 : 74;
+  const minW = wide ? 860 : 460;
+  const chartW = Math.max(minW, padL + padR + count * minStep);
+  const plotW = chartW - padL - padR;
+  const plotRight = padL + plotW;
+  const colStep = plotW / count;
+  const chartH = 224;
+  const plotH = chartH - padT - padB;
+  const yAt = v => padT + plotH * (1 - Math.max(0, Math.min(100, v)) / 100);
+
+  const gridLines = [0, 25, 50, 75, 100].map(val => {
+    const y = yAt(val).toFixed(1);
+    return `<line x1="${padL}" y1="${y}" x2="${plotRight}" y2="${y}" class="qa-svg-grid${val === 50 ? ' is-half' : ''}" />
+      <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" class="qa-svg-axis">%${val}</text>`;
+  }).join('');
+
+  const barW = Math.min(wide ? 28 : 20, Math.max(13, Math.round(colStep * 0.24)));
+  const gap = 5;
+  const titleMax = wide ? 22 : 11;
+  const groups = items.map((item, idx) => {
+    const cx = padL + idx * colStep + colStep / 2;
+    const xA = cx - barW - gap / 2;
+    const xB = cx + gap / 2;
+    const vA = mode === 'student' ? item.myPercent : item.averagePercent;
+    const vB = mode === 'student' ? item.classAverage : item.passRate;
+    const hasA = vA !== null && vA !== undefined;
+    const hasB = vB !== null && vB !== undefined;
+    const safeA = hasA ? Math.max(0, Math.min(100, vA)) : 0;
+    const safeB = hasB ? Math.max(0, Math.min(100, vB)) : 0;
+    const hA = Math.max(hasA ? 3 : 2, padT + plotH - yAt(safeA));
+    const hB = Math.max(hasB ? 3 : 2, padT + plotH - yAt(safeB));
+    const topA = padT + plotH - hA;
+    const topB = padT + plotH - hB;
+    const labelA = mode === 'student' ? 'Sen' : 'Ort.';
+    const labelB = mode === 'student' ? 'Sınıf' : 'Geçme';
+    const shortTitle = item.title.length > titleMax ? `${item.title.slice(0, titleMax - 1)}…` : item.title;
+    const subLabel = mode === 'teacher' ? (item.className || item.subjectName || '') : (item.subjectName || '');
+    const hrefAttr = item.id ? `href="#/sinav?id=${esc(item.id)}"` : '';
+    const inner = `<g class="qa-cmp-group${item.isCurrent ? ' is-current' : ''}">
+      <title>${esc(`${item.title} · ${labelA}: ${hasA ? `%${safeA}` : '—'} · ${labelB}: ${hasB ? `%${safeB}` : '—'}`)}</title>
+      ${item.isCurrent ? `<rect x="${(cx - colStep * 0.44).toFixed(1)}" y="${padT - 6}" width="${(colStep * 0.88).toFixed(1)}" height="${plotH + 34}" rx="8" class="qa-cmp-current-bg" />` : ''}
+      <rect x="${xA.toFixed(1)}" y="${padT}" width="${barW}" height="${plotH}" rx="4" class="qa-svg-track" />
+      <rect x="${xA.toFixed(1)}" y="${topA.toFixed(1)}" width="${barW}" height="${hA.toFixed(1)}" rx="4" class="qa-cmp-bar-a" />
+      <text x="${(xA + barW / 2).toFixed(1)}" y="${Math.max(11, topA - 4).toFixed(1)}" text-anchor="middle" class="qa-svg-val">${hasA ? `%${safeA}` : '—'}</text>
+      <rect x="${xB.toFixed(1)}" y="${padT}" width="${barW}" height="${plotH}" rx="4" class="qa-svg-track" />
+      <rect x="${xB.toFixed(1)}" y="${topB.toFixed(1)}" width="${barW}" height="${hB.toFixed(1)}" rx="4" class="qa-cmp-bar-b" />
+      <text x="${(xB + barW / 2).toFixed(1)}" y="${Math.max(11, topB - 4).toFixed(1)}" text-anchor="middle" class="qa-svg-val is-b">${hasB ? `%${safeB}` : '—'}</text>
+      <text x="${cx.toFixed(1)}" y="${chartH - 22}" text-anchor="middle" class="qa-svg-xlab">${esc(shortTitle)}</text>
+      <text x="${cx.toFixed(1)}" y="${chartH - 8}" text-anchor="middle" class="qa-cmp-sub">${esc(item.isCurrent ? 'Bu sınav' : subLabel)}</text>
+    </g>`;
+    return hrefAttr ? `<a ${hrefAttr} class="qa-cmp-link">${inner}</a>` : inner;
+  }).join('');
+
+  const legend = mode === 'student'
+    ? `<div class="qa-legend">
+        <span class="qa-comp-item"><i class="qa-swatch is-cmp-a" aria-hidden="true"></i>Senin başarın (%)</span>
+        <span class="qa-comp-item"><i class="qa-swatch is-cmp-b" aria-hidden="true"></i>Sınıf ortalaması (%)</span>
+      </div>`
+    : `<div class="qa-legend">
+        <span class="qa-comp-item"><i class="qa-swatch is-cmp-a" aria-hidden="true"></i>Sınıf ortalaması (%)</span>
+        <span class="qa-comp-item"><i class="qa-swatch is-cmp-b" aria-hidden="true"></i>Geçme oranı ≥ %50 (%)</span>
+      </div>`;
+
+  return `<div class="qa-chart-scroll">
+    <svg class="qa-chart-svg qa-cmp-svg" viewBox="0 0 ${chartW} ${chartH}" role="img" aria-label="Karşılaştırmalı başarı grafiği">
+      ${gridLines}
+      ${groups}
+    </svg>
+  </div>${legend}`;
+}
+
+function quizDifficultyComparisonHtml(tiers, mode = 'teacher', overallAvg = null) {
+  const list = tiers || [];
+  if (!list.length || list.every(t => !t.count)) {
+    return '<p class="muted small">Zorluk derecesi karşılaştırması için yeterli soru verisi yok.</p>';
+  }
+  const actionName = mode === 'student' ? 'qa-stu-diff' : 'qa-filter';
+  const rows = list.map(t => {
+    const toneCls = t.key === 'easy' ? 'is-easy' : t.key === 'mid' ? 'is-mid' : 'is-hard';
+    if (mode === 'student') {
+      const myVal = t.myRate ?? 0;
+      const clsVal = t.classRate ?? 0;
+      const diffDelta = t.myRate !== null && t.classRate !== null ? t.myRate - t.classRate : null;
+      const deltaTxt = diffDelta === null ? '' : diffDelta > 0 ? `+${diffDelta} puan önde` : diffDelta < 0 ? `${diffDelta} puan fark` : 'Sınıfla eşit';
+      return `<button type="button" class="qa-tier-btn ${toneCls}" data-action="${actionName}" data-diff="${t.key}" data-filter="${t.key}" data-qa-diff-card="${t.key}" ${!t.count ? 'disabled' : ''}>
+        <div class="qa-tier-top">
+          <span class="qa-tier-title"><b>${esc(t.label)}</b><small class="muted">${t.count} soru${deltaTxt ? ` · ${esc(deltaTxt)}` : ''}</small></span>
+          <span class="qa-tier-vals"><b>${t.myRate !== null ? `%${t.myRate}` : '—'}</b><small class="muted">Sınıf ${t.classRate !== null ? `%${t.classRate}` : '—'}</small></span>
+        </div>
+        <div class="qa-dual-bars" aria-hidden="true">
+          <div class="qa-dual-track is-a"><i data-w="${myVal}"></i></div>
+          <div class="qa-dual-track is-b"><i data-w="${clsVal}"></i></div>
+        </div>
+      </button>`;
+    }
+
+    const avgVal = t.avgRate ?? 0;
+    const vsAvg = t.avgRate !== null && overallAvg !== null ? t.avgRate - overallAvg : null;
+    const vsNote = vsAvg === null ? '' : vsAvg > 0 ? ` · Genel ort. +${vsAvg}` : vsAvg < 0 ? ` · Genel ort. ${vsAvg}` : ' · Genel ort. eşit';
+    return `<button type="button" class="qa-tier-btn ${toneCls}" data-action="${actionName}" data-filter="${t.key}" data-qa-diff-card="${t.key}" ${!t.count ? 'disabled' : ''}>
+      <div class="qa-tier-top">
+        <span class="qa-tier-title"><b>${esc(t.label)}</b><small class="muted">${t.count} soru${t.avgBlankRate ? ` · Boş %${t.avgBlankRate}` : ''}${vsNote}</small></span>
+        <span class="qa-tier-vals"><b>${t.avgRate !== null ? `%${t.avgRate}` : '—'}</b></span>
+      </div>
+      <div class="qa-tier-track" aria-hidden="true"><i data-w="${avgVal}"></i></div>
+    </button>`;
+  }).join('');
+
+  const foot = mode === 'student'
+    ? `<div class="qa-legend">
+        <span class="qa-comp-item"><i class="qa-swatch is-cmp-a" aria-hidden="true"></i>Senin başarın</span>
+        <span class="qa-comp-item"><i class="qa-swatch is-cmp-b" aria-hidden="true"></i>Sınıf ortalaması</span>
+        <span class="muted small">Filtrelemek için satıra tıklayın</span>
+      </div>`
+    : `<p class="muted small">Herhangi bir zorluk satırına tıklayarak soruları ve başarı grafiğini anında filtreleyebilirsiniz.</p>`;
+
+  return `<div class="qa-tier-list">${rows}</div>${foot}`;
+}
+
+function compositionBarHtml(segments) {
+  const total = segments.reduce((s, x) => s + (x.count || 0), 0);
+  const track = total
+    ? segments.filter(s => s.count > 0).map(s =>
+        `<span class="qa-comp-seg ${s.cls}" data-w="${((s.count / total) * 100).toFixed(2)}" title="${esc(`${s.label}: ${s.count}`)}"></span>`
+      ).join('')
+    : '<span class="qa-comp-seg is-empty" data-w="100"></span>';
+  const legend = segments.map(s => {
+    const p = total ? Math.round((s.count / total) * 100) : 0;
+    return `<span class="qa-comp-item"><i class="qa-swatch ${s.cls}" aria-hidden="true"></i>${esc(s.label)}: <b>${s.count}</b> <small class="muted">(%${p})</small></span>`;
+  }).join('');
+  return `<div class="qa-comp">
+    <div class="qa-comp-track" aria-hidden="true">${track}</div>
+    <div class="qa-comp-legend">${legend}</div>
+  </div>`;
+}
+
+function renderQuestionBreakdownCards(questionStats) {
+  if (!questionStats.length) return empty('Soru bulunamadı', 'Bu sınavda henüz analiz edilecek soru yok.');
+  return `<div class="qa-list" id="qaList">${questionStats.map(q => {
+    const grp = qaDifficultyGroup(q);
+    const rateTxt = q.correctRate !== null && q.correctRate !== undefined ? `%${q.correctRate}` : '—';
+    const rateClass = qaToneClass(q.correctRate);
+    const summaryRight = q.kind === 'choice'
+      ? `<strong>${rateTxt}</strong><small class="muted">${q.correctCount}/${q.submittedCount} doğru</small>`
+      : `<strong>${rateTxt}</strong><small class="muted">${q.avgPoints !== null ? `${q.avgPoints}/${q.points} puan ort.` : `${q.gradedCount}/${q.answeredCount} puanlandı`}</small>`;
+
+    let bodyHtml = '';
+    if (q.kind === 'choice') {
+      const compHtml = compositionBarHtml([
+        { label: 'Doğru', count: q.correctCount, cls: 'is-ok' },
+        { label: 'Yanlış', count: q.wrongCount, cls: 'is-bad' },
+        { label: 'Boş', count: q.blankCount, cls: 'is-blank' },
+      ]);
+      const optRows = (q.optionDistribution || []).map(opt => {
+        const letter = QA_LETTERS[opt.index] || String(opt.index + 1);
+        const isStrongDistractor = !opt.isCorrect && opt.percent >= 25 && opt.count >= 2;
+        return `<div class="qa-opt-row ${opt.isCorrect ? 'is-correct' : isStrongDistractor ? 'is-distractor' : ''}">
+          <span class="qa-opt-key">${esc(letter)}</span>
+          <div class="qa-opt-main">
+            <div class="qa-opt-head">
+              <span class="qa-opt-text">${esc(opt.text)}</span>
+              <span class="qa-opt-flags">
+                ${opt.isCorrect ? '<span class="qa-flag is-ok">✓ Doğru cevap</span>' : ''}
+                ${isStrongDistractor ? '<span class="qa-flag is-warn">Güçlü çeldirici</span>' : ''}
+              </span>
+            </div>
+            <div class="qa-opt-bar"><i data-w="${opt.percent}"></i></div>
+          </div>
+          <span class="qa-opt-stat"><b>${opt.count}</b> <small class="muted">%${opt.percent}</small></span>
+        </div>`;
+      }).join('');
+      bodyHtml = `${compHtml}<div class="qa-opts">${optRows}</div>`;
+    } else {
+      const ungraded = Math.max(0, q.answeredCount - q.gradedCount);
+      bodyHtml = `${compositionBarHtml([
+        { label: 'Tam puan', count: q.fullMarksCount, cls: 'is-ok' },
+        { label: 'Kısmi', count: q.partialMarksCount, cls: 'is-warn' },
+        { label: 'Sıfır', count: q.zeroMarksCount, cls: 'is-bad' },
+        { label: ungraded ? 'Bekleyen / Boş' : 'Boş', count: ungraded + q.blankCount, cls: 'is-blank' },
+      ])}`;
+    }
+
+    return `<article class="qa-item" id="qa-item-${q.position}" data-qa-item data-pos="${q.position}" data-rate="${q.correctRate ?? -1}" data-blank="${q.blankCount ?? 0}" data-group="${grp}">
+      <header class="qa-item-head">
+        <div class="qa-item-title">
+          <span class="qa-num">S${q.position}</span>
+          <div>
+            <h3>${esc(q.text)}</h3>
+            <p class="qa-item-meta">${q.kind === 'text' ? 'Açık uçlu' : 'Çoktan seçmeli'} · ${q.points} puan · <span class="qa-diff ${rateClass}">${esc(q.difficulty)}</span>${q.topDistractor ? ` · En sık yanlış: <b>${esc(QA_LETTERS[q.topDistractor.index] || '')}</b> (%${q.topDistractor.percent})` : ''}</p>
+          </div>
+        </div>
+        <div class="qa-item-score ${rateClass}">${summaryRight}</div>
+      </header>
+      ${bodyHtml}
+    </article>`;
+  }).join('')}</div>`;
+}
 
 async function pageSinav(params) {
   if (!params.id) return { html: `${head('Sınav')}${panel('Sınav', '', empty('Sınav seçilmedi', 'Sınavlar sayfasından bir sınav seçin.'))}` };
   if (state.me.role === 'student') return pageSinavOgrenci(params.id);
   const data = await api(`/quizzes/${params.id}/results`);
-  const rows = data.attempts.map(a => `<tr>
+  lastQuizResults = data;
+  const st = data.stats;
+  const qStats = data.questionStats || [];
+  const participationPct = pct(st.submitted, st.classSize);
+
+  const ratedQuestions = qStats.filter(q => q.correctRate !== null && q.correctRate !== undefined);
+  const easiest = ratedQuestions.length ? [...ratedQuestions].sort((a, b) => b.correctRate - a.correctRate)[0] : null;
+  const hardest = ratedQuestions.length ? [...ratedQuestions].sort((a, b) => a.correctRate - b.correctRate)[0] : null;
+  const hardCount = qStats.filter(q => qaDifficultyGroup(q) === 'hard').length;
+  const midCount = qStats.filter(q => qaDifficultyGroup(q) === 'mid').length;
+  const easyCount = qStats.filter(q => qaDifficultyGroup(q) === 'easy').length;
+
+  const metaParts = [data.quiz.className, data.quiz.subjectName, data.quiz.timeLimitMinutes ? `${data.quiz.timeLimitMinutes} dk` : '', `${st.questionCount ?? qStats.length} soru`, st.maxPoints ? `${st.maxPoints} puan` : ''].filter(Boolean);
+  const actionsHtml = `<a class="btn ghost" href="#/sinavlar">← Sınavlar</a>
+    <button class="btn ghost" type="button" data-action="quiz-export-csv">${icon('download')}<span>CSV indir</span></button>
+    <button class="btn ${st.textQuestionCount ? 'primary' : 'ghost'}" type="button" data-action="grade-open" data-id="${esc(params.id)}">Açık uçlu soruları puanla</button>`;
+
+  const participationComp = compositionBarHtml([
+    { label: 'Tamamladı', count: st.submitted, cls: 'is-ok' },
+    { label: 'Devam ediyor', count: st.inProgress || 0, cls: 'is-warn' },
+    { label: 'Girmedi', count: st.notStarted || 0, cls: 'is-blank' },
+  ]);
+
+  const chartLegend = `<div class="qa-legend">
+    <span class="qa-comp-item"><i class="qa-swatch is-ok" aria-hidden="true"></i>Kolay (≥ %75)</span>
+    <span class="qa-comp-item"><i class="qa-swatch is-mid" aria-hidden="true"></i>Orta (%45–74)</span>
+    <span class="qa-comp-item"><i class="qa-swatch is-bad" aria-hidden="true"></i>Zor (&lt; %45)</span>
+    ${st.average !== null ? `<span class="qa-comp-item"><i class="qa-swatch is-avg" aria-hidden="true"></i>Sınıf ort. (%${st.average})</span>` : ''}
+  </div>`;
+
+  const highlights = easiest && hardest && ratedQuestions.length > 1 ? `<div class="qa-highlights">
+    <div><small class="muted">En yüksek başarı</small><strong>S${easiest.position} · %${easiest.correctRate}</strong><span>${esc(easiest.text.slice(0, 72))}${easiest.text.length > 72 ? '…' : ''}</span></div>
+    <div><small class="muted">En çok zorlanılan</small><strong>S${hardest.position} · %${hardest.correctRate}</strong><span>${esc(hardest.text.slice(0, 72))}${hardest.text.length > 72 ? '…' : ''}</span></div>
+  </div>` : '';
+
+  const derivedDiffSummary = data.difficultySummary || [
+    { key: 'easy', label: 'Kolay (≥ %75)' },
+    { key: 'mid', label: 'Orta (%45–74)' },
+    { key: 'hard', label: 'Zor (< %45)' },
+  ].map(t => {
+    const items = qStats.filter(q => qaDifficultyGroup(q) === t.key && q.correctRate !== null);
+    const avgRate = items.length ? Math.round(items.reduce((s, q) => s + q.correctRate, 0) / items.length) : null;
+    const avgBlankRate = items.length && st.submitted ? Math.round((items.reduce((s, q) => s + (q.blankCount || 0), 0) / (items.length * st.submitted)) * 100) : null;
+    return { ...t, count: items.length, avgRate, avgBlankRate };
+  });
+
+  const qaToolbar = qStats.length ? `<div class="toolbar">
+    <div class="seg-tabs" role="tablist" aria-label="Soru zorluk filtresi">
+      <button type="button" class="seg-tab on" data-action="qa-filter" data-filter="all">Tümü (${qStats.length})</button>
+      <button type="button" class="seg-tab" data-action="qa-filter" data-filter="hard">Zor (${hardCount})</button>
+      <button type="button" class="seg-tab" data-action="qa-filter" data-filter="mid">Orta (${midCount})</button>
+      <button type="button" class="seg-tab" data-action="qa-filter" data-filter="easy">Kolay (${easyCount})</button>
+      ${st.textQuestionCount ? `<button type="button" class="seg-tab" data-action="qa-filter" data-filter="text">Açık uçlu (${st.textQuestionCount})</button>` : ''}
+    </div>
+    <div class="toolbar-group">
+      <span class="muted small" id="qaFilterStatus" aria-live="polite"></span>
+      <label class="inline-field"><span>Sırala</span>
+        <select data-change="qaSort" aria-label="Soruları sırala">
+          <option value="pos">Soru sırası</option>
+          <option value="asc">Başarı: Düşük → Yüksek</option>
+          <option value="desc">Başarı: Yüksek → Düşük</option>
+          <option value="blank">En çok boş bırakılan</option>
+        </select>
+      </label>
+    </div>
+  </div>` : '';
+
+  const rows = data.attempts.map(a => `<tr data-attempt-row data-name="${esc(`${a.studentName} ${a.studentNo || ''}`.toLocaleLowerCase('tr-TR'))}" data-done="${a.submittedAt ? '1' : '0'}">
     <td><strong>${esc(a.studentName)}</strong><small class="cell-note">${esc(a.studentNo || '')}</small></td>
     <td>${a.submittedAt ? `${a.score} / ${a.maxScore}` : '—'}</td>
     <td>${a.percent === null ? badge('Teslim yok') : meterInline(a.percent)}</td>
+    <td>${fmtDuration(a.durationSeconds)}</td>
     <td>${a.submittedAt ? esc(fmtDate(a.submittedAt)) : badge('Devam ediyor', 'warn')}</td></tr>`).join('');
-  return { html: `${head(data.quiz.title, 'Sınav sonuçları ve sınıf dağılımı', '<a class="btn ghost" href="#/sinavlar">← Sınavlar</a><button class="btn primary" type="button" data-action="grade-open" data-id="${esc(params.id)}">Açık uçlu soruları puanla</button>')}
-    <div class="stats">
-      ${stat('Teslim', `${data.stats.submitted} / ${data.stats.classSize}`, 'Sınıftan teslim eden', 'check')}
-      ${stat('Ortalama', data.stats.average === null ? '—' : `%${data.stats.average}`, 'Teslim edenlerin ortalaması', 'chart')}
+
+  return { html: `${head(data.quiz.title, metaParts.join(' · ') || 'Sınav sonuçları ve soru analizi', actionsHtml)}
+    <div class="stats stats-4">
+      ${stat('Katılım', `${st.submitted} / ${st.classSize}`, `${participationPct !== null ? `%${participationPct} tamamladı · ` : ''}${st.inProgress || 0} devam · ${st.notStarted || 0} girmedi`, 'users', 'ok')}
+      ${stat('Ortalama ve medyan', st.average === null ? '—' : `%${st.average}`, `${st.avgScore !== null ? `${st.avgScore} / ${st.maxPoints} puan · ` : ''}Medyan ${st.median !== null ? `%${st.median}` : '—'}`, 'chart')}
+      ${stat('Başarı oranı (≥ %50)', st.passRate === null ? '—' : `%${st.passRate}`, `${st.passedCount || 0} / ${st.submitted} öğrenci geçti`, 'check', st.passRate !== null && st.passRate < 50 ? 'attention' : '')}
+      ${stat('En yüksek · En düşük', st.highest !== null ? `%${st.highest} / %${st.lowest}` : '—', `Ort. süre: ${fmtDuration(st.avgDurationSeconds)}`, 'clock')}
     </div>
-    <div class="two-col">
-      ${panel('Puan dağılımı', '', `<div class="pad">${distributionRows(data.stats.distribution)}</div>`)}
-      ${panel('Öğrenciler', `${data.attempts.length} deneme`, data.attempts.length
-        ? `<div class="table-wrap"><table class="table"><thead><tr><th>Öğrenci</th><th>Puan</th><th>Yüzde</th><th>Teslim</th></tr></thead><tbody>${rows}</tbody></table></div>`
-        : empty('Henüz deneme yok', 'Öğrenciler sınava girdiğinde sonuçlar burada görünür.'))}
-    </div>` };
+    <div class="quiz-charts-grid">
+      ${panel('Soru bazlı başarı oranı', st.source === 'live' ? `Canlı yarışma verisi · ${qStats.length} soru` : `${qStats.length} soru · Zorluk filtresi ve grafik senkronize`, `<div class="pad stack">${quizQuestionChartSvg(qStats, st.average, 'teacher')}${chartLegend}${highlights}</div>`)}
+      ${panel('Puan dağılımı ve katılım', `${st.submitted} teslim edilen deneme`, `<div class="pad stack">${distributionRows(st.distribution)}${participationComp}</div>`)}
+    </div>
+    <div class="quiz-charts-grid">
+      ${panel('Zorluk derecesine göre karşılaştırmalı başarı', 'Kolay, orta ve zor soruların sınıf ortalaması', `<div class="pad stack">${quizDifficultyComparisonHtml(derivedDiffSummary, 'teacher', st.average)}</div>`)}
+      ${panel('Sınavlar arası karşılaştırmalı başarı', (data.comparativeQuizzes?.length || 0) > 1 ? 'Diğer tamamlanan sınavlarla sınıf ortalaması ve geçme oranı' : 'Bu sınavın temel başarı göstergeleri', `<div class="pad stack">${quizComparativeChartSvg(data.comparativeQuizzes, 'teacher', st)}</div>`)}
+    </div>
+    <section class="panel" id="qaPanel">
+      <div class="panel-head"><div><h2>Detaylı soru ve şık analizi</h2><small>Zorluk derecesine göre filtreleyin; çeldirici dağılımını ve boş bırakma oranlarını inceleyin</small></div></div>
+      ${qaToolbar}
+      ${renderQuestionBreakdownCards(qStats)}
+      <div class="qa-empty-filter" id="qaEmpty" hidden>
+        <p>Seçilen zorluk derecesinde soru bulunamadı.</p>
+        <button type="button" class="btn ghost sm" data-action="qa-filter" data-filter="all">Tüm soruları göster</button>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><div><h2>Öğrenci sonuçları</h2><small>${data.attempts.length} deneme</small></div></div>
+      ${data.attempts.length ? `<div class="toolbar">
+        <input class="qa-search" type="search" placeholder="Öğrenci adı veya no ara…" data-input="attemptSearch" aria-label="Öğrenci ara">
+        <label class="inline-field"><span>Durum</span>
+          <select data-change="attemptFilter" aria-label="Duruma göre süz">
+            <option value="all">Tümü (${data.attempts.length})</option>
+            <option value="done">Teslim edenler (${st.submitted})</option>
+            <option value="pending">Devam edenler (${st.inProgress || 0})</option>
+          </select>
+        </label>
+      </div>` : ''}
+      ${data.attempts.length
+        ? `<div class="table-wrap"><table class="table"><thead><tr><th>Öğrenci</th><th>Puan</th><th>Yüzde</th><th>Süre</th><th>Teslim</th></tr></thead><tbody id="attemptTableBody">${rows}</tbody></table></div>`
+        : empty('Henüz deneme yok', 'Öğrenciler sınava girdiğinde sonuçlar burada görünür.')}
+    </section>` };
 }
+
+ACTIONS['qa-focus'] = el => {
+  const target = document.getElementById(`qa-item-${el.dataset.pos}`);
+  if (!target) return;
+  if (target.hidden) {
+    document.querySelector('[data-action="qa-filter"][data-filter="all"]')?.click();
+    document.querySelector('[data-action="qa-stu-reset"]')?.click();
+  }
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.classList.remove('is-highlight');
+  void target.offsetWidth;
+  target.classList.add('is-highlight');
+};
+
+function syncQuestionFilterUi(filter, filterType = 'group') {
+  let shown = 0;
+  const rates = [];
+  document.querySelectorAll('[data-qa-item]').forEach(node => {
+    const val = filterType === 'diff' ? node.dataset.diff : node.dataset.group;
+    const match = filter === 'all' || val === filter;
+    node.hidden = !match;
+    if (match) {
+      shown += 1;
+      const r = Number(node.dataset.rate);
+      if (Number.isFinite(r) && r >= 0) rates.push(r);
+    }
+  });
+
+  document.querySelectorAll('[data-qa-bar]').forEach(bar => {
+    const val = filterType === 'diff' ? bar.dataset.diff : bar.dataset.group;
+    const match = filter === 'all' || val === filter;
+    bar.classList.toggle('is-dimmed', !match);
+  });
+
+  const emptyBox = document.getElementById('qaEmpty');
+  if (emptyBox) emptyBox.hidden = shown > 0;
+
+  const statusEl = document.getElementById('qaFilterStatus');
+  if (statusEl) {
+    if (filter === 'all') statusEl.textContent = '';
+    else {
+      const avgTxt = rates.length ? ` · Ort. %${Math.round(rates.reduce((a, b) => a + b, 0) / rates.length)}` : '';
+      statusEl.textContent = `${shown} soru gösteriliyor${avgTxt}`;
+    }
+  }
+}
+
+ACTIONS['qa-filter'] = el => {
+  const raw = el.dataset.filter || 'all';
+  const filter = el.classList.contains('qa-tier-btn') && el.classList.contains('on') ? 'all' : raw;
+  document.querySelectorAll('[data-action="qa-filter"].seg-tab').forEach(b => b.classList.toggle('on', b.dataset.filter === filter));
+  document.querySelectorAll('[data-qa-diff-card]').forEach(c => c.classList.toggle('on', c.dataset.qaDiffCard === filter));
+  syncQuestionFilterUi(filter, 'group');
+};
+
+function applyStudentQaFilters() {
+  const status = document.querySelector('[data-stu-status-tabs] .seg-tab.on')?.dataset.status || 'all';
+  const diff = document.querySelector('[data-stu-diff-tabs] .seg-tab.on')?.dataset.diff || 'all';
+  let shown = 0;
+  document.querySelectorAll('[data-qa-item]').forEach(node => {
+    const okS = status === 'all' || node.dataset.group === status;
+    const okD = diff === 'all' || node.dataset.diff === diff;
+    node.hidden = !(okS && okD);
+    if (okS && okD) shown += 1;
+  });
+  document.querySelectorAll('[data-qa-bar]').forEach(bar => {
+    const okS = status === 'all' || bar.dataset.group === status;
+    const okD = diff === 'all' || bar.dataset.diff === diff;
+    bar.classList.toggle('is-dimmed', !(okS && okD));
+  });
+  document.querySelectorAll('[data-qa-diff-card]').forEach(c => c.classList.toggle('on', c.dataset.qaDiffCard === diff));
+  const emptyBox = document.getElementById('qaEmpty');
+  if (emptyBox) emptyBox.hidden = shown > 0;
+  const statusEl = document.getElementById('qaFilterStatus');
+  if (statusEl) {
+    statusEl.textContent = (status === 'all' && diff === 'all') ? '' : `${shown} soru gösteriliyor`;
+  }
+}
+
+ACTIONS['qa-stu-status'] = el => {
+  const st = el.dataset.status || 'all';
+  document.querySelectorAll('[data-action="qa-stu-status"]').forEach(b => b.classList.toggle('on', b.dataset.status === st));
+  applyStudentQaFilters();
+};
+
+ACTIONS['qa-stu-diff'] = el => {
+  const raw = el.dataset.diff || 'all';
+  const diff = el.classList.contains('qa-tier-btn') && el.classList.contains('on') ? 'all' : raw;
+  document.querySelectorAll('[data-action="qa-stu-diff"].seg-tab').forEach(b => b.classList.toggle('on', b.dataset.diff === diff));
+  applyStudentQaFilters();
+};
+
+ACTIONS['qa-stu-reset'] = () => {
+  document.querySelectorAll('[data-action="qa-stu-status"]').forEach(b => b.classList.toggle('on', b.dataset.status === 'all'));
+  document.querySelectorAll('[data-action="qa-stu-diff"].seg-tab').forEach(b => b.classList.toggle('on', b.dataset.diff === 'all'));
+  applyStudentQaFilters();
+};
+
+CHANGES.qaSort = el => {
+  const list = document.getElementById('qaList');
+  if (!list) return;
+  const items = [...list.querySelectorAll('[data-qa-item]')];
+  const mode = el.value;
+  items.sort((a, b) => {
+    if (mode === 'asc') return Number(a.dataset.rate) - Number(b.dataset.rate);
+    if (mode === 'desc') return Number(b.dataset.rate) - Number(a.dataset.rate);
+    if (mode === 'blank') return Number(b.dataset.blank) - Number(a.dataset.blank);
+    return Number(a.dataset.pos) - Number(b.dataset.pos);
+  });
+  items.forEach(item => list.appendChild(item));
+};
+
+function applyAttemptFilters() {
+  const q = (document.querySelector('[data-input="attemptSearch"]')?.value || '').trim().toLocaleLowerCase('tr-TR');
+  const status = document.querySelector('[data-change="attemptFilter"]')?.value || 'all';
+  document.querySelectorAll('[data-attempt-row]').forEach(tr => {
+    const okQ = !q || (tr.dataset.name || '').includes(q);
+    const okS = status === 'all' || (status === 'done' ? tr.dataset.done === '1' : tr.dataset.done === '0');
+    tr.hidden = !(okQ && okS);
+  });
+}
+INPUTS.attemptSearch = applyAttemptFilters;
+CHANGES.attemptFilter = applyAttemptFilters;
+
+ACTIONS['quiz-export-csv'] = () => {
+  const d = lastQuizResults;
+  if (!d) return;
+  const csvSafe = v => {
+    const s = String(v ?? '');
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+  const lines = [
+    ['Sınav', d.quiz.title, 'Sınıf', d.quiz.className || '', 'Ders', d.quiz.subjectName || ''].map(csvSafe).join(','),
+    [],
+    ['Öğrenci', 'Numara', 'Puan', 'Maksimum', 'Yüzde', 'Süre (sn)', 'Teslim'].map(csvSafe).join(','),
+    ...d.attempts.map(a => [a.studentName, a.studentNo || '', a.score ?? '', a.maxScore ?? '', a.percent ?? '', a.durationSeconds ?? '', a.submittedAt ? fmtDate(a.submittedAt) : 'Devam ediyor'].map(csvSafe).join(',')),
+    [],
+    ['Soru No', 'Soru', 'Tür', 'Puan', 'Doğru Sayısı', 'Yanlış Sayısı', 'Boş', 'Başarı (%)', 'Zorluk'].map(csvSafe).join(','),
+    ...(d.questionStats || []).map(q => [
+      `S${q.position}`, q.text, q.kind === 'text' ? 'Açık uçlu' : 'Çoktan seçmeli', q.points,
+      q.kind === 'text' ? q.fullMarksCount : q.correctCount,
+      q.kind === 'text' ? q.zeroMarksCount : q.wrongCount,
+      q.blankCount, q.correctRate ?? '', q.difficulty,
+    ].map(csvSafe).join(',')),
+  ].join('\r\n');
+  const blob = new Blob([`\uFEFF${lines}`], { type: 'text/csv;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `${(d.quiz.title || 'sinav-analiz').toLowerCase().replace(/[^a-z0-9çğıöşü]+/gi, '-').replace(/^-|-$/g, '') || 'sinav'}-analiz.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+};
 
 function meterInline(percent) {
   return `<span class="meter"><span class="bar"><i data-w="${percent}"></i></span><b>%${percent}</b></span>`;
@@ -2757,27 +3424,152 @@ async function pageSinavOgrenci(id) {
   const opensAt = new Date(quiz.opensAt).getTime(), closesAt = new Date(quiz.closesAt).getTime();
   const header = head(quiz.title, `${quiz.timeLimitMinutes} dakika · kapanış ${fmtDate(quiz.closesAt)}`, '<a class="btn ghost" href="#/sinavlar">← Sınavlarım</a>');
   if (finished) {
-    const items = data.questions.map(qq => {
+    const rateMap = new Map((data.analytics?.questionRates || []).map(r => [r.questionId, r.classRate]));
+    let correctCount = 0;
+    let wrongCount = 0;
+    let blankCount = 0;
+    let pendingCount = 0;
+
+    const chartItems = data.questions.map((qq, idx) => {
+      const pos = qq.position || (idx + 1);
+      const classRate = rateMap.get(qq.id) ?? null;
+      const diffGroup = qaRateDifficultyGroup(classRate);
       if (qq.kind === 'text') {
         const pending = qq.awarded === null || qq.awarded === undefined;
-        const mark = attempt.graded && !pending ? `${qq.awarded} / ${qq.points} puan` : 'Öğretmeniniz puanladığında görünür';
-        return `<li class="result-q ${attempt.graded ? 'ok' : ''}"><strong>${esc(qq.text)}</strong>
-          <small>Sizin cevabınız: ${qq.textAnswer ? esc(qq.textAnswer) : 'boş'}</small>
-          <small>${esc(mark)}</small></li>`;
+        const answered = Boolean(qq.textAnswer && qq.textAnswer.trim());
+        if (!answered) {
+          blankCount += 1;
+          return { position: pos, myPercent: 0, statusClass: 'is-muted', statusGroup: 'blank', diffGroup, statusLabel: 'Boş', classRate };
+        }
+        if (!attempt.graded || pending) {
+          pendingCount += 1;
+          return { position: pos, myPercent: null, statusClass: 'is-muted', statusGroup: 'pending', diffGroup, statusLabel: 'Değerlendiriliyor', classRate };
+        }
+        const p = qq.points ? Math.round((qq.awarded / qq.points) * 100) : 0;
+        if (qq.awarded >= qq.points) correctCount += 1;
+        else if (qq.awarded === 0) wrongCount += 1;
+        const stGrp = qq.awarded >= qq.points ? 'ok' : 'bad';
+        return { position: pos, myPercent: p, statusClass: qq.awarded >= qq.points ? 'is-easy' : qq.awarded > 0 ? 'is-mid' : 'is-hard', statusGroup: stGrp, diffGroup, statusLabel: `${qq.awarded}/${qq.points} puan`, classRate };
       }
-      const ok = qq.selected === qq.correctIndex;
-      return `<li class="result-q ${ok ? 'ok' : 'bad'}"><strong>${esc(qq.text)}</strong>
-        <small>Sizin cevabınız: ${qq.selected === null || qq.selected === undefined ? 'boş' : esc(qq.options[qq.selected])}</small>
-        ${ok ? '' : `<small>Doğru cevap: ${esc(qq.options[qq.correctIndex])}</small>`}</li>`;
+      if (qq.selected === null || qq.selected === undefined) {
+        blankCount += 1;
+        return { position: pos, myPercent: 0, statusClass: 'is-muted', statusGroup: 'blank', diffGroup, statusLabel: 'Boş', classRate };
+      }
+      if (qq.selected === qq.correctIndex) {
+        correctCount += 1;
+        return { position: pos, myPercent: 100, statusClass: 'is-easy', statusGroup: 'ok', diffGroup, statusLabel: 'Doğru', classRate };
+      }
+      wrongCount += 1;
+      return { position: pos, myPercent: 0, statusClass: 'is-hard', statusGroup: 'bad', diffGroup, statusLabel: 'Yanlış', classRate };
+    });
+
+    const diffLabelMap = { easy: 'Kolay', mid: 'Orta', hard: 'Zor', none: '' };
+    const items = data.questions.map((qq, idx) => {
+      const pos = qq.position || (idx + 1);
+      const classRate = rateMap.get(qq.id);
+      const diffGroup = qaRateDifficultyGroup(classRate);
+      const diffTag = diffLabelMap[diffGroup] ? ` · Zorluk: ${diffLabelMap[diffGroup]}` : '';
+      const rateMeta = classRate !== null && classRate !== undefined ? ` · Sınıf başarısı: %${classRate}${diffTag}` : '';
+      if (qq.kind === 'text') {
+        const pending = qq.awarded === null || qq.awarded === undefined;
+        const answered = Boolean(qq.textAnswer && qq.textAnswer.trim());
+        const grp = !answered ? 'blank' : (!attempt.graded || pending) ? 'pending' : qq.awarded >= qq.points ? 'ok' : 'bad';
+        const stateTag = !answered ? 'Boş' : (!attempt.graded || pending) ? 'Değerlendiriliyor' : `${qq.awarded} / ${qq.points} puan`;
+        return `<li class="result-q ${grp === 'ok' ? 'ok' : grp === 'bad' ? 'bad' : ''}" id="qa-item-${pos}" data-qa-item data-group="${grp}" data-diff="${diffGroup}">
+          <div class="result-q-head"><strong>S${pos}. ${esc(qq.text)}</strong><span class="result-q-status ${grp}">${esc(stateTag)}</span></div>
+          <small>Sizin cevabınız: ${qq.textAnswer ? esc(qq.textAnswer) : 'boş'}${rateMeta}</small></li>`;
+      }
+      const isBlank = qq.selected === null || qq.selected === undefined;
+      const ok = !isBlank && qq.selected === qq.correctIndex;
+      const grp = isBlank ? 'blank' : ok ? 'ok' : 'bad';
+      const statusText = isBlank ? 'Boş bırakıldı' : ok ? `✓ Doğru (+${qq.points} puan)` : '✕ Yanlış';
+      return `<li class="result-q ${ok ? 'ok' : isBlank ? '' : 'bad'}" id="qa-item-${pos}" data-qa-item data-group="${grp}" data-diff="${diffGroup}">
+        <div class="result-q-head"><strong>S${pos}. ${esc(qq.text)}</strong><span class="result-q-status ${grp}">${esc(statusText)}</span></div>
+        <small>Sizin cevabınız: ${isBlank ? 'boş' : esc(qq.options[qq.selected])}${ok ? '' : ` · Doğru cevap: ${esc(qq.options[qq.correctIndex])}`}${rateMeta}</small></li>`;
     }).join('');
-    const scoreBlock = attempt.graded
-      ? `<div class="result-score">${attempt.score}<span> / ${attempt.maxScore}</span></div>`
-      : '<div class="result-score pending">Değerlendiriliyor</div>';
+
+    const easyQCount = chartItems.filter(c => c.diffGroup === 'easy').length;
+    const midQCount = chartItems.filter(c => c.diffGroup === 'mid').length;
+    const hardQCount = chartItems.filter(c => c.diffGroup === 'hard').length;
+    const hasDiffData = (easyQCount + midQCount + hardQCount) > 0;
+    const derivedStuDiffSummary = data.analytics?.difficultySummary || [
+      { key: 'easy', label: 'Kolay (≥ %75)' },
+      { key: 'mid', label: 'Orta (%45–74)' },
+      { key: 'hard', label: 'Zor (< %45)' },
+    ].map(t => {
+      const sub = chartItems.filter(c => c.diffGroup === t.key);
+      const myVals = sub.map(c => c.myPercent).filter(v => v !== null && v !== undefined);
+      const clsVals = sub.map(c => c.classRate).filter(v => v !== null && v !== undefined);
+      return {
+        ...t,
+        count: sub.length,
+        myRate: myVals.length ? Math.round(myVals.reduce((x, y) => x + y, 0) / myVals.length) : null,
+        classRate: clsVals.length ? Math.round(clsVals.reduce((x, y) => x + y, 0) / clsVals.length) : null,
+      };
+    });
+
+    const myPercent = attempt.graded && attempt.maxScore ? Math.round((attempt.score / attempt.maxScore) * 100) : null;
+    const classAvg = data.analytics?.classAverage;
+    const compSegments = [
+      { label: 'Doğru', count: correctCount, cls: 'is-ok' },
+      { label: 'Yanlış', count: wrongCount, cls: 'is-bad' },
+      { label: pendingCount ? 'Boş / Bekleyen' : 'Boş', count: blankCount + pendingCount, cls: 'is-blank' },
+    ];
+    const studentLegend = `<div class="qa-legend">
+      <span class="qa-comp-item"><i class="qa-swatch is-ok" aria-hidden="true"></i>Doğru</span>
+      <span class="qa-comp-item"><i class="qa-swatch is-bad" aria-hidden="true"></i>Yanlış</span>
+      <span class="qa-comp-item"><i class="qa-swatch is-blank" aria-hidden="true"></i>Boş</span>
+      ${rateMap.size ? '<span class="qa-comp-item"><i class="qa-swatch is-dot" aria-hidden="true"></i>Sınıf başarısı (%)</span>' : ''}
+    </div>`;
+
+    const recentComp = data.analytics?.recentComparison || [];
+
     return { html: `${header}
-      <section class="panel result-hero"><div class="pad"><p class="kicker">Sonucunuz</p>
-        ${scoreBlock}
-        <p class="muted">Teslim: ${esc(fmtDate(attempt.submittedAt))}</p></div></section>
-      ${panel('Cevaplarınız', '', `<ul class="result-list">${items}</ul>`)}` };
+      <div class="stats stats-4">
+        ${stat('Puanınız', attempt.graded ? `${attempt.score} / ${attempt.maxScore}` : 'Bekliyor', myPercent !== null ? `%${myPercent} başarı oranı` : 'Açık uçlu sorular bekleniyor', 'quiz', myPercent !== null && myPercent < 50 ? 'attention' : 'ok')}
+        ${stat('Doğru · Yanlış', `${correctCount} / ${data.questions.length}`, `${wrongCount} yanlış · ${blankCount} boş`, 'check')}
+        ${stat('Sınıf karşılaştırması', classAvg !== null && classAvg !== undefined ? `%${classAvg}` : '—', data.analytics?.rank ? `Sıralaman: ${data.analytics.rank}. / ${data.analytics.submittedCount} kişi` : `${data.analytics?.submittedCount || 1} teslim`, 'chart')}
+        ${stat('Tamamlama süresi', fmtDuration(attempt.durationSeconds), `Teslim: ${fmtDate(attempt.submittedAt)}`, 'clock')}
+      </div>
+      <div class="quiz-charts-grid">
+        ${panel('Soru bazlı performans grafiği', `${data.questions.length} soru · Çubuğa tıklayarak soruya inin`, `<div class="pad stack">${quizQuestionChartSvg(chartItems, classAvg ?? null, 'student')}${studentLegend}</div>`)}
+        ${panel('Yanıt dağılımı özeti', `Toplam ${data.questions.length} soru`, `<div class="pad stack">${compositionBarHtml(compSegments)}
+          <div class="qa-stu-metrics">
+            <div><span>Doğru</span><strong>${correctCount}</strong></div>
+            <div><span>Yanlış</span><strong>${wrongCount}</strong></div>
+            <div><span>Boş</span><strong>${blankCount}</strong></div>
+          </div>
+        </div>`)}
+      </div>
+      ${(hasDiffData || recentComp.length) ? `<div class="quiz-charts-grid">
+        ${panel('Zorluk derecesine göre karşılaştırma', 'Kolay, orta ve zor sorularda senin ve sınıfın başarısı', `<div class="pad stack">${quizDifficultyComparisonHtml(derivedStuDiffSummary, 'student', classAvg ?? null)}</div>`)}
+        ${panel('Sınavlar arası karşılaştırmalı başarı', recentComp.length ? 'Tamamlanan sınavlarda senin puanın ve sınıf ortalaması' : 'Sınav karşılaştırma verisi', `<div class="pad stack">${quizComparativeChartSvg(recentComp, 'student')}</div>`)}
+      </div>` : ''}
+      <section class="panel" id="qaPanel">
+        <div class="panel-head"><div><h2>Soru bazlı yanıt incelemesi</h2><small>Cevaplarınızı yanıt durumuna ve soru zorluğuna göre filtreleyerek inceleyin</small></div></div>
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <div class="seg-tabs" role="tablist" aria-label="Yanıt filtresi" data-stu-status-tabs>
+              <button type="button" class="seg-tab on" data-action="qa-stu-status" data-status="all">Tümü (${data.questions.length})</button>
+              <button type="button" class="seg-tab" data-action="qa-stu-status" data-status="ok">Doğru (${correctCount})</button>
+              <button type="button" class="seg-tab" data-action="qa-stu-status" data-status="bad">Yanlış (${wrongCount})</button>
+              <button type="button" class="seg-tab" data-action="qa-stu-status" data-status="blank">Boş (${blankCount})</button>
+            </div>
+            ${hasDiffData ? `<div class="seg-tabs" role="tablist" aria-label="Zorluk filtresi" data-stu-diff-tabs>
+              <button type="button" class="seg-tab on" data-action="qa-stu-diff" data-diff="all">Tüm zorluklar</button>
+              <button type="button" class="seg-tab" data-action="qa-stu-diff" data-diff="hard">Zor (${hardQCount})</button>
+              <button type="button" class="seg-tab" data-action="qa-stu-diff" data-diff="mid">Orta (${midQCount})</button>
+              <button type="button" class="seg-tab" data-action="qa-stu-diff" data-diff="easy">Kolay (${easyQCount})</button>
+            </div>` : ''}
+          </div>
+          <span class="muted small" id="qaFilterStatus" aria-live="polite"></span>
+        </div>
+        <ul class="result-list">${items}</ul>
+        <div class="qa-empty-filter" id="qaEmpty" hidden>
+          <p>Seçilen yanıt durumu ve zorluk filtresine uyan soru yok.</p>
+          <button type="button" class="btn ghost sm" data-action="qa-stu-reset">Filtreleri sıfırla</button>
+        </div>
+      </section>` };
   }
   if (!attempt && now < opensAt) return { html: `${header}${panel('Sınav', '', empty('Sınav henüz açılmadı', `Açılış: ${fmtDate(quiz.opensAt)}`))}` };
   if (!attempt && now > closesAt) return { html: `${header}${panel('Sınav', '', empty('Sınav kapandı', 'Bu sınava artık giremezsiniz.'))}` };
@@ -3256,7 +4048,7 @@ function hostHtml(s) {
       <h2 class="live-title">${esc(s.quizTitle)}</h2>
       <div class="podium">${s.leaderboard.slice(0, 3).map((p, i) => `<div class="podium-step p${i + 1}"><b>${i + 1}</b><strong>${esc(p.name)}</strong><span>${p.score} puan</span></div>`).join('')}</div>
       <p class="muted">Katılımcıların doğru cevap puanları sınav sonucu olarak kaydedildi.</p>
-      <div class="live-foot"><a class="btn primary" href="#/sinavlar">Sınavlara dön</a></div>
+      <div class="live-foot">${s.quizId ? `<a class="btn primary" href="#/sinav?id=${esc(s.quizId)}">Soru analizi ve istatistikler</a>` : ''}<a class="btn ${s.quizId ? 'ghost' : 'primary'}" href="#/sinavlar">Sınavlara dön</a></div>
     </section>${boardPanel}`;
   }
   const question = s.question;
@@ -5213,7 +6005,9 @@ const bioSlider = (name, label, min, max, step, value, unit) =>
 
 function setupBiology() {
   const detail = document.querySelector('[data-bio-detail]');
-  document.querySelectorAll('[data-bio-organelle]').forEach(btn => btn.addEventListener('click', () => {
+  const buttons = [...document.querySelectorAll('[data-bio-organelle]')];
+  buttons.forEach(btn => btn.addEventListener('click', () => {
+    buttons.forEach(b => { b.classList.toggle('is-active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
     const [name, desc] = BIO_ORGANELLES[Number(btn.dataset.bioOrganelle)];
     detail.innerHTML = `<strong>${esc(name)}:</strong> ${esc(desc)}`;
   }));
@@ -5349,11 +6143,15 @@ async function pageBiyoloji() {
     html: `${head('Biyoloji laboratuvarı', 'Hücre yapılarını inceleyin; genetik çaprazlama, DNA, enzim ve fotosentez deneylerini çalıştırın.', '')}
       ${panel('Hücre yapıları', 'Bir yapıya tıklayarak işlevini öğrenin.', `<div class="pad"><div class="bio-organelles">${organelleButtons}</div><p class="bio-detail" data-bio-detail>Bir yapıya tıklayın.</p></div>`)}
       ${panel('Genetik çaprazlama (Punnett)', 'İki ebeveynin genotipini yazın. Örn. Aa, aa, AA.', bioBox('punnett', `
-        ${bioField('p1', '1. ebeveyn genotipi', 'maxlength="2" value="Aa"')}
-        ${bioField('p2', '2. ebeveyn genotipi', 'maxlength="2" value="Aa"')}
+        <div class="punnett-inputs">
+          ${bioField('p1', '1. ebeveyn genotipi', 'maxlength="2" value="Aa"')}
+          ${bioField('p2', '2. ebeveyn genotipi', 'maxlength="2" value="Aa"')}
+        </div>
         <p class="lab-error" data-err></p>
-        <ul class="lab-results" data-out></ul>
-        <div data-grid></div>`))}
+        <div class="punnett-out">
+          <div data-grid></div>
+          <ul class="lab-results" data-out></ul>
+        </div>`))}
       ${panel('DNA replikasyonu', 'Şablon zincirin tamamlayıcısını bulun. Yalnızca A, T, G, C.', bioBox('dna', `
         ${bioField('dna', 'Şablon DNA dizisi', 'maxlength="60" value="ATGCAT"')}
         <p class="lab-error" data-err></p>
@@ -6313,6 +7111,7 @@ function plotDot(ctx, x, y, color) {
 
 // Eğik atış yörüngesi
 function drawPhysics(canvas, path, result, ball = null) {
+  if (!canvas?.isConnected) return;
   const { ctx, w, h } = fitCanvas(canvas);
   const maxX = Math.max(result.range, 1) * 1.1;
   const maxY = Math.max(result.height, 1) * 1.3;
@@ -6324,6 +7123,7 @@ function drawPhysics(canvas, path, result, ball = null) {
 
 // Yay-kütle konum-zaman grafiği
 function drawSeries(canvas, pts, dot = null) {
+  if (!canvas?.isConnected) return;
   const { ctx, w, h } = fitCanvas(canvas);
   const tMax = pts[pts.length - 1].t || 1;
   const yMax = Math.max(...pts.map(p => Math.abs(p.x)), 0.01) * 1.2;
@@ -6335,6 +7135,7 @@ function drawSeries(canvas, pts, dot = null) {
 
 // Titrasyon: eklenen baza karşı pH
 function drawTitration(canvas, series, veq, current, indType = 'fenolftalein') {
+  if (!canvas?.isConnected) return;
   const { ctx, w, h } = fitCanvas(canvas);
   const maxV = Math.max(10, Math.ceil(Math.max(veq * 2, 10)));
   const f = plotFrame(ctx, w, h, { xMin: 0, xMax: maxV, yMin: 0, yMax: 14, xTicks: 5, yTicks: 7, xLabel: 'Eklenen baz (mL)', yLabel: 'pH' });
@@ -6355,6 +7156,7 @@ function drawTitration(canvas, series, veq, current, indType = 'fenolftalein') {
 }
 
 function fitCanvas(canvas) {
+  if (!canvas) return null;
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(200, rect.width);
@@ -6460,6 +7262,7 @@ function setupLabs() {
     updatePhysics();
   }
   const springBox = document.querySelector('[data-lab=yay]');
+  let updateSpring = null;
   if (springBox) {
     let springRaf = 0;
     const springCanvas = () => document.querySelector('[data-canvas=yay]');
@@ -6468,7 +7271,8 @@ function setupLabs() {
       k: Number(springBox.querySelector('[data-in=k]').value),
       a: Number(springBox.querySelector('[data-in=a]').value),
     });
-    const updateSpring = () => {
+    updateSpring = () => {
+      if (!springBox.isConnected) return;
       cancelAnimationFrame(springRaf);
       const { m, k, a } = readSpring();
       springBox.querySelector('[data-out=m]').textContent = m;
@@ -6505,10 +7309,32 @@ function setupLabs() {
     kimyaBox.addEventListener('change', updateChem);
     updateChem();
   }
-  window.addEventListener('resize', () => {
-    if (fizikBox) updatePhysics();
-    if (kimyaBox) updateChem();
-  });
+  const redrawActive = () => {
+    if (fizikBox?.isConnected && document.querySelector('[data-canvas=fizik]')) updatePhysics();
+    if (kimyaBox?.isConnected && document.querySelector('[data-canvas=kimya]')) updateChem();
+    if (springBox?.isConnected && updateSpring && document.querySelector('[data-canvas=yay]')) updateSpring();
+  };
+  let themeObs = null;
+  const onResize = () => {
+    if (!fizikBox?.isConnected && !kimyaBox?.isConnected && !springBox?.isConnected) {
+      window.removeEventListener('resize', onResize);
+      themeObs?.disconnect();
+      return;
+    }
+    redrawActive();
+  };
+  window.addEventListener('resize', onResize);
+  if (typeof MutationObserver !== 'undefined') {
+    themeObs = new MutationObserver(() => {
+      if (!fizikBox?.isConnected && !kimyaBox?.isConnected && !springBox?.isConnected) {
+        themeObs.disconnect();
+        window.removeEventListener('resize', onResize);
+        return;
+      }
+      redrawActive();
+    });
+    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
 }
 
 // ---------- GeoGebra (v32): kendi grafik aracımız, sınıf çalışmaları ----------

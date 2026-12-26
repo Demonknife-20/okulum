@@ -2657,11 +2657,17 @@ on('GET', '/api/quizzes', async ({ user }) => {
       s.name as "subjectName", qz.opens_at as "opensAt", qz.closes_at as "closesAt", qz.time_limit_minutes as "timeLimitMinutes",
       qz.published, (select count(*)::int from quiz_questions x where x.quiz_id = qz.id) as "questionCount",
       (select count(*)::int from quiz_attempts x where x.quiz_id = qz.id and x.submitted_at is not null) as "submittedCount",
+      (select round(avg(100.0 * x.score / nullif(x.max_score, 0)))::int
+         from quiz_attempts x where x.quiz_id = qz.id and x.submitted_at is not null and x.max_score > 0) as "averagePercent",
       (select json_build_object('id', x.id, 'score', x.score, 'maxScore', x.max_score, 'submittedAt', x.submitted_at, 'deadline', x.deadline)
          from quiz_attempts x where x.quiz_id = qz.id and x.student_id = $1) as "mine"
     from quizzes qz join classes c on c.id = qz.class_id join subjects s on s.id = qz.subject_id
     where ${scope} order by qz.closes_at desc limit 200`, [user.id]);
-  return ok({ quizzes: rows.map(r => ({ ...r, state: Date.now() < new Date(r.opensAt) ? 'yakında' : Date.now() <= new Date(r.closesAt) ? 'açık' : 'kapandı' })) });
+  return ok({ quizzes: rows.map(r => ({
+    ...r,
+    averagePercent: user.role === 'student' ? (r.mine?.submittedAt ? r.averagePercent : null) : r.averagePercent,
+    state: Date.now() < new Date(r.opensAt) ? 'yakında' : Date.now() <= new Date(r.closesAt) ? 'açık' : 'kapandı',
+  })) });
 });
 
 on('GET', '/api/quizzes/:id', async ({ params, user }) => {
@@ -2675,16 +2681,91 @@ on('GET', '/api/quizzes/:id', async ({ params, user }) => {
   const detail = { id: quiz.id, title: quiz.title, classId: quiz.class_id, subjectId: quiz.subject_id, opensAt: quiz.opens_at, closesAt: quiz.closes_at, timeLimitMinutes: quiz.time_limit_minutes, published: quiz.published };
   if (access === 'full') return ok({ quiz: detail, questions });
   // Öğrenci: doğru cevaplar yalnızca kendi teslimi bittikten sonra görünür
-  const { rows: [attempt] } = await q('select id, deadline, submitted_at, score, max_score, option_order, graded from quiz_attempts where quiz_id = $1 and student_id = $2', [id, user.id]);
+  const { rows: [attempt] } = await q('select id, started_at, deadline, submitted_at, score, max_score, option_order, graded from quiz_attempts where quiz_id = $1 and student_id = $2', [id, user.id]);
   const finished = Boolean(attempt?.submitted_at);
   const answers = attempt ? (await q('select question_id, selected, text_answer, awarded from quiz_answers where attempt_id = $1', [attempt.id])).rows : [];
+  let analytics = null;
+  if (finished) {
+    const { rows: peerAttempts } = await q('select student_id, score, max_score from quiz_attempts where quiz_id = $1 and submitted_at is not null and max_score > 0', [id]);
+    const peerPercents = peerAttempts.map(a => Math.round((a.score / a.max_score) * 100));
+    const myPercent = attempt.graded && attempt.max_score ? Math.round((attempt.score / attempt.max_score) * 100) : null;
+    const rank = myPercent !== null && peerPercents.length
+      ? peerPercents.filter(p => p > myPercent).length + 1
+      : null;
+    const { rows: rateRows } = await q(`select a.question_id as "questionId",
+        round(100.0 * avg(case when qq.kind = 'choice' then (case when a.selected = qq.correct_index then 1.0 else 0.0 end)
+          when a.awarded is not null and qq.points > 0 then least(1.0, a.awarded::float / qq.points)
+          else null end))::int as "classRate"
+      from quiz_answers a
+      join quiz_attempts at on at.id = a.attempt_id and at.submitted_at is not null
+      join quiz_questions qq on qq.id = a.question_id
+      where at.quiz_id = $1 group by a.question_id`, [id]);
+    const rateMap = new Map(rateRows.map(r => [r.questionId, r.classRate]));
+    const questionRates = questions.map(qq => ({ questionId: qq.id, position: qq.position, classRate: rateMap.get(qq.id) ?? null }));
+
+    const diffTiers = [
+      { key: 'easy', label: 'Kolay (≥ %75)', test: r => r >= 75 },
+      { key: 'mid', label: 'Orta (%45–74)', test: r => r >= 45 && r < 75 },
+      { key: 'hard', label: 'Zor (< %45)', test: r => r < 45 },
+    ];
+    const difficultySummary = diffTiers.map(tier => {
+      const tierQs = questions.filter(qq => {
+        const cr = rateMap.get(qq.id);
+        return cr !== null && cr !== undefined && tier.test(cr);
+      });
+      const classVals = tierQs.map(qq => rateMap.get(qq.id));
+      const myVals = tierQs.map(qq => {
+        const ans = answers.find(a => a.question_id === qq.id);
+        if (qq.kind === 'choice') return ans?.selected === qq.correctIndex ? 100 : 0;
+        if (!attempt.graded || ans?.awarded === null || ans?.awarded === undefined || !qq.points) return null;
+        return Math.round((ans.awarded / qq.points) * 100);
+      }).filter(v => v !== null);
+      return {
+        key: tier.key,
+        label: tier.label,
+        count: tierQs.length,
+        classRate: classVals.length ? Math.round(classVals.reduce((x, y) => x + y, 0) / classVals.length) : null,
+        myRate: myVals.length ? Math.round(myVals.reduce((x, y) => x + y, 0) / myVals.length) : null,
+      };
+    });
+
+    const { rows: recentCompRows } = await q(`select qz.id, qz.title, s.name as "subjectName",
+        round(100.0 * my_at.score / nullif(my_at.max_score, 0))::int as "myPercent",
+        (select round(avg(100.0 * p.score / nullif(p.max_score, 0)))::int
+           from quiz_attempts p where p.quiz_id = qz.id and p.submitted_at is not null and p.max_score > 0) as "classAverage"
+      from quiz_attempts my_at
+      join quizzes qz on qz.id = my_at.quiz_id
+      join subjects s on s.id = qz.subject_id
+      where my_at.student_id = $1 and my_at.submitted_at is not null and my_at.graded and my_at.max_score > 0
+      order by my_at.submitted_at desc limit 6`, [user.id]);
+
+    analytics = {
+      submittedCount: peerAttempts.length,
+      classAverage: peerPercents.length ? Math.round(peerPercents.reduce((x, y) => x + y, 0) / peerPercents.length) : null,
+      rank,
+      questionRates,
+      difficultySummary,
+      recentComparison: recentCompRows.map(r => ({
+        id: r.id,
+        title: r.title,
+        subjectName: r.subjectName,
+        myPercent: r.myPercent,
+        classAverage: r.classAverage,
+        isCurrent: r.id === id,
+      })),
+    };
+  }
+  const durationSeconds = attempt?.started_at && attempt?.submitted_at
+    ? Math.max(0, Math.round((new Date(attempt.submitted_at).getTime() - new Date(attempt.started_at).getTime()) / 1000))
+    : null;
   return ok({
     quiz: detail,
     questions: questions.map(qq => ({ id: qq.id, position: qq.position, text: qq.text, kind: qq.kind, options: shownOptions(qq, attempt, finished), points: qq.points, timeLimit: qq.timeLimit, hasImage: qq.hasImage,
       textAnswer: answers.find(a => a.question_id === qq.id)?.text_answer ?? null,
       awarded: answers.find(a => a.question_id === qq.id)?.awarded ?? null,
       ...(finished ? { correctIndex: qq.correctIndex, selected: answers.find(a => a.question_id === qq.id)?.selected ?? null } : {}) })),
-    attempt: attempt ? { id: attempt.id, deadline: attempt.deadline, submittedAt: attempt.submitted_at, graded: attempt.graded, score: attempt.graded ? attempt.score : null, maxScore: attempt.max_score } : null,
+    attempt: attempt ? { id: attempt.id, startedAt: attempt.started_at, deadline: attempt.deadline, submittedAt: attempt.submitted_at, durationSeconds, graded: attempt.graded, score: attempt.graded ? attempt.score : null, maxScore: attempt.max_score } : null,
+    ...(analytics ? { analytics } : {}),
   });
 }, { auth: true });
 
@@ -2805,17 +2886,260 @@ on('GET', '/api/quizzes/:id/results', async ({ params, user }) => {
   const id = requireId(params.id, 'sınav');
   const quiz = await loadQuiz(id);
   if (!(await quizAccess(user, quiz)) || (await quizAccess(user, quiz)) !== 'full') fail(403, 'Bu sınavın sonuçlarını görme yetkin yok.');
-  const { rows: attempts } = await q(`select at.id, at.score, at.max_score as "maxScore", at.submitted_at as "submittedAt", at.deadline,
+  const { rows: [meta] } = await q(`select c.name as "className", s.name as "subjectName"
+    from quizzes qz join classes c on c.id = qz.class_id join subjects s on s.id = qz.subject_id
+    where qz.id = $1`, [id]);
+  const { rows: attempts } = await q(`select at.id, at.student_id as "studentId", at.score, at.max_score as "maxScore",
+      at.started_at as "startedAt", at.submitted_at as "submittedAt", at.deadline, at.graded,
       u.name as "studentName", u.student_no as "studentNo"
     from quiz_attempts at join users u on u.id = at.student_id where at.quiz_id = $1 order by u.name`, [id]);
   const { rows: [{ n }] } = await q('select count(*)::int as n from enrollments where class_id = $1', [quiz.class_id]);
-  const percents = attempts.filter(a => a.submittedAt && a.maxScore).map(a => Math.round((a.score / a.maxScore) * 100));
+  const { rows: questions } = await q(`select id, position, text, options, correct_index as "correctIndex", points, kind
+    from quiz_questions where quiz_id = $1 order by position`, [id]);
+  const { rows: rawAnswers } = await q(`select a.attempt_id as "attemptId", a.question_id as "questionId", a.selected, a.text_answer as "textAnswer", a.awarded
+    from quiz_answers a join quiz_attempts at on at.id = a.attempt_id
+    where at.quiz_id = $1 and at.submitted_at is not null`, [id]);
+
+  let source = rawAnswers.length ? 'online' : 'empty';
+  let liveAnswersByPos = null;
+  let livePlayersCount = 0;
+  if (!rawAnswers.length) {
+    const { rows: [liveGame] } = await q(`select id from live_games where quiz_id = $1 and status = 'finished'
+      order by ended_at desc nulls last, created_at desc limit 1`, [id]);
+    if (liveGame) {
+      source = 'live';
+      const { rows: [{ lp }] } = await q('select count(*)::int as lp from live_players where game_id = $1', [liveGame.id]);
+      livePlayersCount = lp;
+      const { rows: liveRows } = await q('select question_index as "questionIndex", selected, correct, points from live_answers where game_id = $1', [liveGame.id]);
+      liveAnswersByPos = new Map();
+      for (const r of liveRows) {
+        const list = liveAnswersByPos.get(r.questionIndex + 1) || [];
+        list.push(r);
+        liveAnswersByPos.set(r.questionIndex + 1, list);
+      }
+    }
+  }
+
+  const enrichedAttempts = attempts.map(a => {
+    const percent = a.submittedAt && a.maxScore ? Math.round((a.score / a.maxScore) * 100) : null;
+    const durationSeconds = a.startedAt && a.submittedAt
+      ? Math.max(0, Math.round((new Date(a.submittedAt).getTime() - new Date(a.startedAt).getTime()) / 1000))
+      : null;
+    return {
+      id: a.id,
+      score: a.score,
+      maxScore: a.maxScore,
+      startedAt: a.startedAt,
+      submittedAt: a.submittedAt,
+      deadline: a.deadline,
+      graded: a.graded,
+      studentName: a.studentName,
+      studentNo: a.studentNo,
+      percent,
+      durationSeconds,
+    };
+  });
+
+  const submittedAttempts = enrichedAttempts.filter(a => a.submittedAt && a.maxScore);
+  const percents = submittedAttempts.map(a => a.percent);
+  const sortedPercents = [...percents].sort((x, y) => x - y);
+  const midIdx = Math.floor(sortedPercents.length / 2);
+  const median = !sortedPercents.length ? null
+    : sortedPercents.length % 2 ? sortedPercents[midIdx] : Math.round((sortedPercents[midIdx - 1] + sortedPercents[midIdx]) / 2);
   const bins = [['0-19', 0, 19], ['20-39', 20, 39], ['40-59', 40, 59], ['60-79', 60, 79], ['80-100', 80, 100]]
     .map(([label, min, max]) => ({ label, count: percents.filter(v => v >= min && v <= max).length }));
+
+  const validDurations = submittedAttempts.map(a => a.durationSeconds).filter(d => Number.isFinite(d) && d > 0);
+  const avgDurationSeconds = validDurations.length
+    ? Math.round(validDurations.reduce((x, y) => x + y, 0) / validDurations.length)
+    : null;
+  const maxPoints = questions.reduce((sum, qq) => sum + (qq.points || 0), 0);
+  const avgScore = submittedAttempts.length
+    ? Number((submittedAttempts.reduce((sum, a) => sum + (a.score || 0), 0) / submittedAttempts.length).toFixed(1))
+    : null;
+  const passedCount = percents.filter(p => p >= 50).length;
+  const inProgress = enrichedAttempts.filter(a => !a.submittedAt).length;
+  const notStarted = Math.max(0, n - enrichedAttempts.length);
+
+  const answersByQuestion = new Map();
+  for (const ans of rawAnswers) {
+    const list = answersByQuestion.get(ans.questionId) || [];
+    list.push(ans);
+    answersByQuestion.set(ans.questionId, list);
+  }
+
+  const difficultyLabel = rate => {
+    if (rate === null) return 'Veri yok';
+    if (rate >= 75) return 'Kolay';
+    if (rate >= 45) return 'Orta';
+    return 'Zor';
+  };
+
+  const submittedTotal = source === 'live' ? (livePlayersCount || percents.length) : percents.length;
+  const questionStats = questions.map(qq => {
+    if (qq.kind === 'text') {
+      const qAns = answersByQuestion.get(qq.id) || [];
+      const answered = qAns.filter(a => a.textAnswer && a.textAnswer.trim().length > 0);
+      const gradedAns = qAns.filter(a => a.awarded !== null && a.awarded !== undefined);
+      const avgAwarded = gradedAns.length
+        ? Number((gradedAns.reduce((s, a) => s + a.awarded, 0) / gradedAns.length).toFixed(2))
+        : null;
+      const correctRate = avgAwarded !== null && qq.points ? Math.round((avgAwarded / qq.points) * 100) : null;
+      const fullMarksCount = gradedAns.filter(a => a.awarded >= qq.points).length;
+      const zeroMarksCount = gradedAns.filter(a => a.awarded === 0).length;
+      const partialMarksCount = Math.max(0, gradedAns.length - fullMarksCount - zeroMarksCount);
+      return {
+        id: qq.id,
+        position: qq.position,
+        text: qq.text,
+        kind: 'text',
+        points: qq.points,
+        submittedCount: submittedTotal,
+        answeredCount: answered.length,
+        blankCount: Math.max(0, submittedTotal - answered.length),
+        gradedCount: gradedAns.length,
+        avgPoints: avgAwarded,
+        correctRate,
+        fullMarksCount,
+        partialMarksCount,
+        zeroMarksCount,
+        difficulty: gradedAns.length ? difficultyLabel(correctRate) : 'Değerlendiriliyor',
+      };
+    }
+
+    const opts = Array.isArray(qq.options) ? qq.options : [];
+    const counts = new Array(opts.length).fill(0);
+    let answeredCount = 0;
+    let correctCount = 0;
+
+    if (source === 'live' && liveAnswersByPos) {
+      const lAns = liveAnswersByPos.get(qq.position) || [];
+      for (const a of lAns) {
+        if (Number.isInteger(a.selected) && a.selected >= 0 && a.selected < counts.length) {
+          counts[a.selected] += 1;
+          answeredCount += 1;
+        }
+        if (a.correct || a.selected === qq.correctIndex) correctCount += 1;
+      }
+    } else {
+      const qAns = answersByQuestion.get(qq.id) || [];
+      for (const a of qAns) {
+        if (Number.isInteger(a.selected) && a.selected >= 0 && a.selected < counts.length) {
+          counts[a.selected] += 1;
+          answeredCount += 1;
+          if (a.selected === qq.correctIndex) correctCount += 1;
+        }
+      }
+    }
+
+    const blankCount = Math.max(0, submittedTotal - answeredCount);
+    const wrongCount = Math.max(0, answeredCount - correctCount);
+    const correctRate = submittedTotal ? Math.round((correctCount / submittedTotal) * 100) : null;
+    const answeredCorrectRate = answeredCount ? Math.round((correctCount / answeredCount) * 100) : null;
+    const optionDistribution = opts.map((optText, idx) => ({
+      index: idx,
+      text: optText,
+      count: counts[idx],
+      percent: submittedTotal ? Math.round((counts[idx] / submittedTotal) * 100) : 0,
+      isCorrect: idx === qq.correctIndex,
+    }));
+    const topDistractor = optionDistribution
+      .filter(o => !o.isCorrect && o.count > 0)
+      .sort((a, b) => b.count - a.count)[0] || null;
+
+    return {
+      id: qq.id,
+      position: qq.position,
+      text: qq.text,
+      kind: 'choice',
+      points: qq.points,
+      correctIndex: qq.correctIndex,
+      submittedCount: submittedTotal,
+      answeredCount,
+      blankCount,
+      correctCount,
+      wrongCount,
+      correctRate,
+      answeredCorrectRate,
+      avgPoints: submittedTotal ? Number(((correctCount * qq.points) / submittedTotal).toFixed(2)) : null,
+      difficulty: difficultyLabel(correctRate),
+      optionDistribution,
+      topDistractor,
+    };
+  });
+
+  const diffTiers = [
+    { key: 'easy', label: 'Kolay (≥ %75)', test: qItem => qItem.correctRate !== null && qItem.correctRate >= 75 },
+    { key: 'mid', label: 'Orta (%45–74)', test: qItem => qItem.correctRate !== null && qItem.correctRate >= 45 && qItem.correctRate < 75 },
+    { key: 'hard', label: 'Zor (< %45)', test: qItem => qItem.correctRate !== null && qItem.correctRate < 45 },
+  ];
+  const difficultySummary = diffTiers.map(tier => {
+    const matching = questionStats.filter(tier.test);
+    const avgRate = matching.length
+      ? Math.round(matching.reduce((s, item) => s + item.correctRate, 0) / matching.length)
+      : null;
+    const avgBlankRate = matching.length && submittedTotal
+      ? Math.round((matching.reduce((s, item) => s + (item.blankCount || 0), 0) / (matching.length * submittedTotal)) * 100)
+      : null;
+    return { key: tier.key, label: tier.label, count: matching.length, avgRate, avgBlankRate };
+  });
+
+  const { rows: compRows } = await q(`select qz.id, qz.title, c.name as "className", s.name as "subjectName",
+      count(at.id)::int as "submittedCount",
+      round(avg(100.0 * at.score / nullif(at.max_score, 0)))::int as "averagePercent",
+      round(100.0 * count(*) filter (where (100.0 * at.score / nullif(at.max_score, 0)) >= 50) / nullif(count(at.id), 0))::int as "passRate"
+    from quizzes qz
+    join classes c on c.id = qz.class_id
+    join subjects s on s.id = qz.subject_id
+    join quiz_attempts at on at.quiz_id = qz.id and at.submitted_at is not null and at.max_score > 0
+    where qz.subject_id = $1 or qz.class_id = $2 or qz.id = $3
+    group by qz.id, c.name, s.name
+    order by qz.closes_at desc limit 6`, [quiz.subject_id, quiz.class_id, id]);
+
   return ok({
-    quiz: { id: quiz.id, title: quiz.title },
-    attempts: attempts.map(a => ({ ...a, percent: a.submittedAt && a.maxScore ? Math.round((a.score / a.maxScore) * 100) : null })),
-    stats: { classSize: n, submitted: percents.length, average: percents.length ? Math.round(percents.reduce((x, y) => x + y, 0) / percents.length) : null, distribution: bins },
+    quiz: {
+      id: quiz.id,
+      title: quiz.title,
+      className: meta?.className || '',
+      subjectName: meta?.subjectName || '',
+      opensAt: quiz.opens_at,
+      closesAt: quiz.closes_at,
+      timeLimitMinutes: quiz.time_limit_minutes,
+      questionCount: questions.length,
+      totalPoints: maxPoints,
+    },
+    attempts: enrichedAttempts,
+    questionStats,
+    difficultySummary,
+    comparativeQuizzes: compRows.map(r => ({
+      id: r.id,
+      title: r.title,
+      className: r.className,
+      subjectName: r.subjectName,
+      submittedCount: r.submittedCount,
+      averagePercent: r.averagePercent,
+      passRate: r.passRate,
+      isCurrent: r.id === id,
+    })),
+    stats: {
+      classSize: n,
+      submitted: percents.length,
+      inProgress,
+      notStarted,
+      average: percents.length ? Math.round(percents.reduce((x, y) => x + y, 0) / percents.length) : null,
+      median,
+      highest: sortedPercents.length ? sortedPercents[sortedPercents.length - 1] : null,
+      lowest: sortedPercents.length ? sortedPercents[0] : null,
+      passRate: percents.length ? Math.round((passedCount / percents.length) * 100) : null,
+      passedCount,
+      avgScore,
+      maxPoints,
+      avgDurationSeconds,
+      questionCount: questions.length,
+      textQuestionCount: questions.filter(qq => qq.kind === 'text').length,
+      source,
+      distribution: bins,
+    },
   });
 }, { auth: true });
 
@@ -3228,7 +3552,7 @@ async function liveState(g, user) {
     where p.game_id = $1 order by p.score desc, u.name limit 10`, [g.id]);
   const qq = g.current_index >= 0 ? await liveQuestion(g.quiz_id, g.current_index) : null;
   const state = {
-    id: g.id, status: g.status, quizTitle: g.quiz_title, className: g.class_name, subjectName: g.subject_name,
+    id: g.id, quizId: g.quiz_id, status: g.status, quizTitle: g.quiz_title, className: g.class_name, subjectName: g.subject_name,
     total, index: g.current_index, playersCount, serverNow: new Date().toISOString(),
   };
   if (qq && (g.status === 'question' || g.status === 'reveal')) {

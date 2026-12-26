@@ -64,7 +64,9 @@ ACTIONS.theme = el => {
   };
   if (!document.startViewTransition || !fxEnabled()) { change(); return; }
   // Geçiş, tıklanan düğmeden yayılır (CSSOM ile; satır içi stil yok)
-  const rect = (el || document.getElementById('themeBtn')).getBoundingClientRect();
+  const trigger = el || document.getElementById('themeBtn') || document.getElementById('publicThemeBtn');
+  if (!trigger) { change(); return; }
+  const rect = trigger.getBoundingClientRect();
   document.documentElement.style.setProperty('--vt-x', `${rect.left + rect.width / 2}px`);
   document.documentElement.style.setProperty('--vt-y', `${rect.top + rect.height / 2}px`);
   document.documentElement.classList.add('vt-theme');
@@ -94,26 +96,55 @@ ACTIONS['quick-jump'] = () => {
   openModal('Hızlı geçiş', `
     <div class="qj-shell">
       <input class="qj-input" type="search" id="qjSearch" placeholder="Sayfa veya laboratuvar ara…" autocomplete="off" aria-label="Sayfa veya laboratuvar ara">
-      <div class="qj-list" id="qjList">${itemsHtml}</div>
+      <div class="qj-list" id="qjList" role="listbox">${itemsHtml}</div>
       <p class="muted small qj-empty" id="qjEmpty" hidden>Eşleşen sayfa bulunamadı.</p>
+      <div class="qj-foot" aria-hidden="true"><span><kbd>↑</kbd> <kbd>↓</kbd> Seç</span><span><kbd>Enter</kbd> Git</span><span><kbd>Esc</kbd> Kapat</span></div>
     </div>`);
   const input = document.getElementById('qjSearch');
   const list = document.getElementById('qjList');
   const empty = document.getElementById('qjEmpty');
+  const visibleItems = () => Array.from(list?.querySelectorAll('.qj-item:not([hidden])') || []);
+  let activeIdx = 0;
+  const syncActive = () => {
+    const items = visibleItems();
+    if (!items.length) { activeIdx = -1; return; }
+    activeIdx = ((activeIdx % items.length) + items.length) % items.length;
+    items.forEach((a, i) => {
+      const on = i === activeIdx;
+      a.classList.toggle('is-active', on);
+      a.setAttribute('aria-selected', String(on));
+      if (on) a.scrollIntoView({ block: 'nearest' });
+    });
+  };
+  syncActive();
   input?.addEventListener('input', () => {
     const q = input.value.trim().toLocaleLowerCase('tr-TR');
     let visible = 0;
     list?.querySelectorAll('.qj-item').forEach(a => {
       const ok = !q || a.dataset.qjLabel.includes(q);
       a.hidden = !ok;
+      a.classList.remove('is-active');
       if (ok) visible += 1;
     });
+    activeIdx = 0;
+    syncActive();
     if (empty) empty.hidden = visible > 0;
   });
   input?.addEventListener('keydown', e => {
+    const items = visibleItems();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (items.length) { activeIdx += 1; syncActive(); }
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (items.length) { activeIdx -= 1; syncActive(); }
+      return;
+    }
     if (e.key !== 'Enter') return;
-    const first = list?.querySelector('.qj-item:not([hidden])');
-    if (first) { e.preventDefault(); first.click(); closeModal(); }
+    const chosen = items[activeIdx] || items[0];
+    if (chosen) { e.preventDefault(); chosen.click(); closeModal(); }
   });
   list?.addEventListener('click', e => {
     if (e.target.closest('.qj-item')) closeModal();
@@ -301,17 +332,19 @@ async function routeApp() {
   stopTimers();
   showApp();
   highlight(page === 'pano' ? 'panolar' : page === 'sinav' ? 'sinavlar' : page === 'ingilizce' ? 'dil' : page);
-  $('#crumb').innerHTML = crumbHtml(entry[1]);
+  $('#crumb').innerHTML = crumbHtml(studyEntry ? `Zihin haritası · ${entry[1]}` : entry[1]);
   setRouteProgress(true);
+  view.getAnimations?.().forEach(a => a.cancel());
   const outgoing = view.children.length && fxEnabled()
     ? view.animate([
         { opacity: 1, transform: 'translateY(0)' },
-        { opacity: 0, transform: 'translateY(-6px)' },
-      ], { duration: 135, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' })
+        { opacity: 0, transform: 'translateY(-4px)' },
+      ], { duration: 90, easing: 'cubic-bezier(.4,0,1,1)' })
     : null;
   if (outgoing) await outgoing.finished.catch(() => {});
-  view.innerHTML = skeleton();
   if (outgoing) outgoing.cancel();
+  if (seq !== routeSeq) return;
+  view.innerHTML = skeleton();
   try {
     const { html, after } = await renderView(page, params);
     if (seq !== routeSeq) return;
@@ -434,6 +467,17 @@ document.addEventListener('keydown', event => {
     ACTIONS['quick-jump']();
     return;
   }
+  if ((event.key === 'Enter' || event.key === ' ') && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    const roleBtn = event.target?.closest?.('[role="button"][data-action]');
+    if (roleBtn && roleBtn.tagName !== 'BUTTON' && roleBtn.tagName !== 'A') {
+      const handler = ACTIONS[roleBtn.dataset.action];
+      if (handler) {
+        event.preventDefault();
+        Promise.resolve().then(() => handler(roleBtn, event)).catch(error => toast(error.message, 'error'));
+        return;
+      }
+    }
+  }
   if (event.key !== 'Escape') return;
   if (!$('#modal').hidden) closeModal();
   closeMenu();
@@ -451,7 +495,7 @@ function hideSplash() {
   const splash = $('#boot');
   if (!splash || splash.classList.contains('done')) return;
   splash.classList.add('done');
-  setTimeout(() => { splash.hidden = true; }, 700);
+  setTimeout(() => { splash.hidden = true; }, 260);
 }
 
 (async function boot() {

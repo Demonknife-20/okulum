@@ -41,6 +41,7 @@ export function countUp(root) {
     const m = el.textContent.trim().match(/^(\D*)(\d+)(\D*)$/);
     if (!m) return;
     const [, pre, num, post] = m;
+    if (/^\s*[/-]\s*[A-Za-zÇĞİÖŞÜçğıöşü]/.test(post)) return;
     const end = Number(num);
     if (!end) return;
     const dur = 820;

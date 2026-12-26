@@ -1,6 +1,7 @@
 // GeoGebra benzeri grafik aracı: nokta, doğru, ışın, parça, fonksiyon. Harici betik ve eval kullanmaz.
 
 const COLORS = ['#1b6b50', '#e5484d', '#3e7cf0', '#f5b93a', '#8b5cf6', '#e8590c', '#0d9488', '#be185d'];
+const DARK_COLORS = ['#4dc896', '#f27474', '#6ea8ff', '#f7c95c', '#ab86ff', '#fb8c47', '#33c9b9', '#ec629b'];
 const FUNCS = {
   sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
   sqrt: Math.sqrt, abs: Math.abs, ln: Math.log, log: Math.log10, exp: Math.exp, floor: Math.floor, ceil: Math.ceil,
@@ -436,7 +437,11 @@ export function mountGraph(root, initial = { lines: [] }, options = {}) {
   let drawQueued = false;
   let showAxes = true;
   let showCoords = false;
-  const colorOf = index => COLORS[index % COLORS.length];
+  const isDark = () => document.documentElement.dataset.theme === 'dark';
+  const palette = () => isDark()
+    ? { bg: '#121916', grid: '#22312a', axis: '#5f7d6e', label: '#89a396', pointStroke: '#121916', pointText: '#e6f0ea', labelBg: 'rgba(18,25,22,0.88)', preview: '#89a396' }
+    : { bg: '#ffffff', grid: '#e4ece8', axis: '#7c8f86', label: '#6b7f76', pointStroke: '#ffffff', pointText: '#11231d', labelBg: 'rgba(255,255,255,0.88)', preview: '#6b7f76' };
+  const colorOf = index => (isDark() ? DARK_COLORS : COLORS)[index % COLORS.length];
   const hints = {
     move: 'Taşı: noktayı sürükleyin, boş alanı sürükleyerek kaydırın',
     point: 'Nokta: istediğiniz yere tıklayın',
@@ -580,11 +585,12 @@ function renderRows() {
 
   function draw() {
     drawQueued = false;
+    const pal = palette();
     const { dpr, w, h } = size();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, w, h);
-    drawGrid(w, h);
+    drawGrid(w, h, pal);
     model.objects.forEach((object, index) => {
       const color = colorOf(object.row ?? index);
       if (object.kind === 'fn') drawFunction(object, color, w, h);
@@ -599,16 +605,16 @@ function renderRows() {
         const [ax, ay] = toScreen(from[0], from[1], w, h);
         const [cx, cy] = toScreen(cursor[0], cursor[1], w, h);
         ctx.setLineDash([6, 5]);
-        ctx.strokeStyle = '#6b7f76';
+        ctx.strokeStyle = pal.preview;
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(cx, cy); ctx.stroke();
         ctx.setLineDash([]);
       }
     }
-    for (const point of model.points.values()) drawPoint(point, w, h);
+    for (const point of model.points.values()) drawPoint(point, w, h, pal);
   }
 
-  function drawGrid(w, h) {
+  function drawGrid(w, h, pal = palette()) {
     const left = view.cx - w / 2 / view.scale;
     const right = view.cx + w / 2 / view.scale;
     const bottom = view.cy - h / 2 / view.scale;
@@ -618,21 +624,21 @@ function renderRows() {
     ctx.lineWidth = 1;
     for (let gx = Math.ceil(left / step) * step; gx <= right; gx += step) {
       const [sx] = toScreen(gx, 0, w, h);
-      ctx.strokeStyle = showAxes && Math.abs(gx) < step / 2 ? '#7c8f86' : '#e4ece8';
+      ctx.strokeStyle = showAxes && Math.abs(gx) < step / 2 ? pal.axis : pal.grid;
       ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
       if (Math.abs(gx) > step / 2) {
         const [, sy] = toScreen(0, 0, w, h);
-        ctx.fillStyle = '#6b7f76';
+        ctx.fillStyle = pal.label;
         ctx.fillText(formatCoord(gx), sx + 4, Math.min(Math.max(sy + 14, 12), h - 4));
       }
     }
     for (let gy = Math.ceil(bottom / step) * step; gy <= top; gy += step) {
       const [, sy] = toScreen(0, gy, w, h);
-      ctx.strokeStyle = showAxes && Math.abs(gy) < step / 2 ? '#7c8f86' : '#e4ece8';
+      ctx.strokeStyle = showAxes && Math.abs(gy) < step / 2 ? pal.axis : pal.grid;
       ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(w, sy); ctx.stroke();
       if (Math.abs(gy) > step / 2) {
         const [sx] = toScreen(0, 0, w, h);
-        ctx.fillStyle = '#6b7f76';
+        ctx.fillStyle = pal.label;
         ctx.fillText(formatCoord(gy), Math.min(Math.max(sx + 4, 4), w - 40), sy - 4);
       }
     }
@@ -747,20 +753,20 @@ function renderRows() {
     return [a[0] + t * dx, a[1] + t * dy];
   }
 
-  function drawPoint(point, w, h) {
+  function drawPoint(point, w, h, pal = palette()) {
     const index = point.row ?? 0;
     const [sx, sy] = toScreen(point.x, point.y, w, h);
     ctx.fillStyle = colorOf(index);
     ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = pal.pointStroke;
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    labelAt(showCoords ? `${point.name} (${formatCoord(point.x)}, ${formatCoord(point.y)})` : point.name, sx + 8, sy - 8, '#11231d');
+    labelAt(showCoords ? `${point.name} (${formatCoord(point.x)}, ${formatCoord(point.y)})` : point.name, sx + 8, sy - 8, pal.pointText);
   }
 
   function labelAt(text, x, y, color) {
     ctx.font = '600 13px system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillStyle = palette().labelBg;
     const width = ctx.measureText(text).width;
     ctx.fillRect(x - 3, y - 13, width + 6, 17);
     ctx.fillStyle = color;
@@ -1003,13 +1009,29 @@ function renderRows() {
     return /^\s*[A-Za-z]\w*\s*=\s*\(/.test(text);
   }
 
+  let resizeObserver = null;
+  let themeObserver = null;
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => resize()).observe(canvas.parentElement);
+    resizeObserver = new ResizeObserver(() => resize());
+    resizeObserver.observe(canvas.parentElement);
   } else {
     window.addEventListener('resize', resize);
   }
+  if (typeof MutationObserver !== 'undefined') {
+    themeObserver = new MutationObserver(() => {
+      if (!canvas.isConnected) { themeObserver.disconnect(); return; }
+      scheduleDraw();
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
 
   function resize() {
+    if (!canvas.isConnected || !canvas.parentElement) {
+      resizeObserver?.disconnect();
+      themeObserver?.disconnect();
+      window.removeEventListener('resize', resize);
+      return;
+    }
     const rect = canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     const width = Math.max(200, Math.floor(rect.width));

@@ -982,10 +982,22 @@ test('sınav: öğretmen hazırlar, öğrenci çözer, sonuç otomatik hesaplan�
   assert.equal(result.data.questions[0].correct, true);
   const after = await call('GET', `/api/quizzes/${state.quiz}`, { cookie: state.ece });
   assert.equal(after.data.questions[0].correctIndex, 1, 'teslimden sonra doğru cevap görünür');
+  assert.equal(after.data.analytics.submittedCount, 1);
+  assert.equal(after.data.analytics.classAverage, 67);
+  assert.equal(after.data.analytics.questionRates[0].classRate, 100);
+  assert.equal(after.data.analytics.difficultySummary.length, 3);
+  assert.ok(after.data.analytics.recentComparison.some(r => r.id === state.quiz && r.isCurrent));
   assert.equal((await call('POST', `/api/quizzes/${state.quiz}/attempts`, { cookie: state.ece })).status, 409, 'tekrar çözülemez');
   const results = await call('GET', `/api/quizzes/${state.quiz}/results`, { cookie: state.ayse });
   assert.equal(results.status, 200);
   assert.equal(results.data.stats.submitted, 1);
+  assert.equal(results.data.stats.median, 67);
+  assert.equal(results.data.stats.passRate, 100);
+  assert.equal(results.data.questionStats.length, 2);
+  assert.equal(results.data.questionStats[0].correctRate, 100);
+  assert.equal(results.data.questionStats[0].optionDistribution[1].count, 1);
+  assert.equal(results.data.difficultySummary.length, 3);
+  assert.ok(results.data.comparativeQuizzes.some(c => c.id === state.quiz && c.isCurrent));
   assert.equal(results.data.attempts[0].percent, 67);
   assert.equal((await call('GET', `/api/quizzes/${state.quiz}/results`, { cookie: state.ali })).status, 403);
   const kids = await call('GET', `/api/parent/children/${state.eceId}`, { cookie: state.parentCookie });
@@ -1427,6 +1439,10 @@ test('canlı yarışma: PIN ile katılım, yalnızca şıklar, cevap ve puan, bi
   const eceAttempt = results.data.attempts.find(a => a.studentName === 'Ece Yılmaz');
   assert.equal(eceAttempt.score, 2, 'yalnızca doğru cevabın sınav puanı yazılır');
   assert.equal(eceAttempt.maxScore, 3);
+  assert.equal(results.data.stats.source, 'live');
+  assert.equal(results.data.questionStats[0].correctCount, 1);
+  assert.equal(results.data.questionStats[0].wrongCount, 1);
+  assert.equal(results.data.questionStats[0].optionDistribution[0].count, 1);
 });
 
 test('canlı yarışma: süre dolunca cevap kabul edilmez', async () => {
